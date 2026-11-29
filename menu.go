@@ -276,6 +276,7 @@ func tambahMenuPage(w http.ResponseWriter, r *http.Request) {
 			galat(w, "Gagal menyimpan menu", err)
 			return
 		}
+		catatAktivitas(r.Context(), "menu", "tambah", m.Nama)
 		http.Redirect(w, r, "/menu?kelompok="+m.Kelompok, http.StatusSeeOther)
 		return
 	}
@@ -361,6 +362,7 @@ func editMenu(w http.ResponseWriter, r *http.Request, id int) {
 			galat(w, "Gagal menyimpan perubahan menu", err)
 			return
 		}
+		catatAktivitas(r.Context(), "menu", "ubah", baru.Nama)
 		http.Redirect(w, r, "/menu?kelompok="+baru.Kelompok, http.StatusSeeOther)
 		return
 	}
@@ -387,10 +389,12 @@ func hapusMenu(w http.ResponseWriter, r *http.Request, id int) {
 		http.Redirect(w, r, "/menu", http.StatusSeeOther)
 		return
 	}
+	lama, _ := dbMenuByID(r.Context(), id)
 	if err := dbHapusMenu(r.Context(), id); err != nil {
 		galat(w, "Gagal menghapus menu", err)
 		return
 	}
+	catatAktivitas(r.Context(), "menu", "hapus", lama.Nama)
 	http.Redirect(w, r, "/menu", http.StatusSeeOther)
 }
 
