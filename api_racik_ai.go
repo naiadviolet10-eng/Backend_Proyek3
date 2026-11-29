@@ -11,9 +11,6 @@ import (
 	"os"
 	"strconv"
 	"strings"
-	"time"
-
-	"google.golang.org/genai"
 )
 
 // =====================================================================
@@ -113,64 +110,17 @@ Pedoman Pembuatan Resep:
 }
 `, porsi, target, string(bahanJSON), string(familyJSON), porsi, porsi, target)
 
-	// Metode 1: Coba menggunakan Google GenAI SDK (gemini-3.1-flash-lite atau model konfigurasi)
-	resepSDK, errSDK := panggilGeminiSDK(ctx, apiKey, prompt)
-	if errSDK == nil && resepSDK.NamaResep != "" {
-		return resepSDK, nil
-	}
-
-	log.Printf("[Racik AI] Panggilan SDK gagal (%v), beralih ke REST client cadangan...", errSDK)
-
-	// Metode 2: Fallback menggunakan klien REST gemini.go (mencoba model utama dan cadangan)
+	// Panggil Gemini via REST client (gemini.go) tanpa SDK websocket
 	gem := geminiDariEnv()
+	if gem.model == "" {
+		gem.model = "gemini-3.1-flash-lite"
+	}
 	teksResep, errREST := gem.generate(prompt)
 	if errREST != nil {
 		return HasilResepAI{}, fmt.Errorf("AI sedang sibuk atau tidak tersedia: %v", errREST)
 	}
 
 	return uraiHasilResepJSON(teksResep)
-}
-
-// panggilGeminiSDK memanggil Google Gemini lewat official Go SDK google.golang.org/genai.
-func panggilGeminiSDK(ctx context.Context, apiKey, prompt string) (HasilResepAI, error) {
-	ctxTimeout, cancel := context.WithTimeout(ctx, 45*time.Second)
-	defer cancel()
-
-	client, err := genai.NewClient(ctxTimeout, &genai.ClientConfig{
-		APIKey:  apiKey,
-		Backend: genai.BackendGeminiAPI,
-	})
-	if err != nil {
-		return HasilResepAI{}, err
-	}
-
-	modelName := strings.TrimSpace(os.Getenv("GEMINI_MODEL"))
-	if modelName == "" {
-		modelName = "gemini-3.1-flash-lite"
-	}
-
-	res, err := client.Models.GenerateContent(
-		ctxTimeout,
-		modelName,
-		genai.Text(prompt),
-		&genai.GenerateContentConfig{ResponseMIMEType: "application/json"},
-	)
-	if err != nil {
-		return HasilResepAI{}, err
-	}
-
-	if res == nil || len(res.Candidates) == 0 || res.Candidates[0].Content == nil {
-		return HasilResepAI{}, errors.New("tidak ada konten yang dihasilkan oleh Gemini")
-	}
-
-	var sb strings.Builder
-	for _, part := range res.Candidates[0].Content.Parts {
-		if part != nil {
-			sb.WriteString(part.Text)
-		}
-	}
-
-	return uraiHasilResepJSON(sb.String())
 }
 
 // uraiHasilResepJSON membersihkan format markdown dan membaca JSON menjadi HasilResepAI.

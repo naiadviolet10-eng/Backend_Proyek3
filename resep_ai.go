@@ -10,8 +10,6 @@ import (
 	"os"
 	"strings"
 	"time"
-
-	"google.golang.org/genai"
 )
 
 type StokResep struct {
@@ -354,97 +352,21 @@ Aturan:
 Nilai nutrisi adalah total perkiraan untuk seluruh resep.
 `, input.Servings, target, string(bahanTerpilihJSON), string(familyJSON), input.Servings)
 
-	// Timeout keseluruhan untuk proses Gemini.
-	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
-	defer cancel()
-
-	client, err := genai.NewClient(ctx, &genai.ClientConfig{
-		APIKey:  apiKey,
-		Backend: genai.BackendGeminiAPI,
-	})
-	if err != nil {
-		log.Printf("ERROR menyiapkan Gemini client: %v", err)
-		errorResponse(w, http.StatusInternalServerError, "Gagal menyiapkan Gemini AI")
-		return
+	// Pemanggilan Gemini melalui REST client (gemini.go) tanpa dependensi WebSocket.
+	gem := geminiDariEnv()
+	gem.apiKey = apiKey
+	if gem.model == "" {
+		gem.model = "gemini-3.1-flash-lite"
 	}
 
-	// Pemanggilan Gemini dengan retry untuk error sementara.
-	var result *genai.GenerateContentResponse
-	var errGemini error
-	const maksimalPercobaan = 3
-	waktuMulai := time.Now()
-
-	for percobaan := 1; percobaan <= maksimalPercobaan; percobaan++ {
-		if ctx.Err() != nil {
-			errGemini = ctx.Err()
-			break
-		}
-
-		ctxPercobaan, cancelPercobaan := context.WithTimeout(ctx, 25*time.Second)
-		result, errGemini = client.Models.GenerateContent(
-			ctxPercobaan,
-			"gemini-3.1-flash-lite",
-			genai.Text(prompt),
-			&genai.GenerateContentConfig{ResponseMIMEType: "application/json"},
-		)
-		cancelPercobaan()
-
-		if errGemini == nil {
-			break
-		}
-
-		pesanError := strings.ToUpper(errGemini.Error())
-		bisaRetry :=
-			strings.Contains(pesanError, "503") ||
-				strings.Contains(pesanError, "UNAVAILABLE") ||
-				strings.Contains(pesanError, "429") ||
-				strings.Contains(pesanError, "RESOURCE_EXHAUSTED") ||
-				strings.Contains(pesanError, "504") ||
-				strings.Contains(pesanError, "DEADLINE_EXCEEDED") ||
-				strings.Contains(pesanError, "500") ||
-				strings.Contains(pesanError, "502")
-
-		log.Printf("Gemini percobaan %d/%d gagal setelah %s: %v",
-			percobaan, maksimalPercobaan, time.Since(waktuMulai), errGemini)
-
-		if !bisaRetry || percobaan == maksimalPercobaan {
-			break
-		}
-
-		jeda := time.Duration(1<<uint(percobaan)) * time.Second
-		timer := time.NewTimer(jeda)
-		select {
-		case <-ctx.Done():
-			timer.Stop()
-			errGemini = ctx.Err()
-		case <-timer.C:
-		}
-		if ctx.Err() != nil {
-			errGemini = ctx.Err()
-			break
-		}
-	}
-
-	log.Printf("Durasi total proses Gemini: %s", time.Since(waktuMulai))
+	teksJawaban, errGemini := gem.generate(prompt)
 	if errGemini != nil {
-		log.Printf("ERROR Gemini setelah retry: %v", errGemini)
+		log.Printf("ERROR Gemini: %v", errGemini)
 		errorResponse(w, http.StatusBadGateway, "AI sedang sibuk atau membutuhkan waktu lebih lama. Silakan coba lagi beberapa saat.")
 		return
 	}
 
-	if result == nil || len(result.Candidates) == 0 || result.Candidates[0].Content == nil {
-		errorResponse(w, http.StatusBadGateway, "Gemini tidak memberikan hasil resep")
-		return
-	}
-
-	var teks strings.Builder
-	for _, part := range result.Candidates[0].Content.Parts {
-		if part != nil {
-			teks.WriteString(part.Text)
-		}
-	}
-
-	jsonText := strings.TrimSpace(teks.String())
+	jsonText := strings.TrimSpace(teksJawaban)
 	jsonText = strings.TrimPrefix(jsonText, "```json")
 	jsonText = strings.TrimPrefix(jsonText, "```")
 	jsonText = strings.TrimSuffix(jsonText, "```")
