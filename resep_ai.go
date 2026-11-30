@@ -60,7 +60,7 @@ type PermintaanResep struct {
 	SelectedStockIDs []int64       `json:"selected_stock_ids"`
 	Target           string        `json:"target"`
 	Servings         int           `json:"servings"`
-	FamilyContext    FamilyContext `json:"family_context"`
+	FamilyContext    FamilyContext `jjson:"profil_keluarga"`
 }
 
 type BahanHasilAI struct {

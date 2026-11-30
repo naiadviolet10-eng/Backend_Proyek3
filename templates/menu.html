@@ -110,12 +110,10 @@
                 </div>
             </div>
 
-            <p class="label-kecil">Bahan dalam menu ini</p>
             <table class="tabel-kecil">
                 <thead>
                     <tr>
-                        <th>Bahan</th>
-                        <th>Jumlah<small>(gram)</small></th>
+                        <th>Keterangan</th>
                         <th>Kalori</th>
                         <th>Protein</th>
                         <th>Lemak</th>
@@ -123,37 +121,21 @@
                     </tr>
                 </thead>
                 <tbody>
-                    {{range $m.Bahan}}
                     <tr>
-                        <td class="nama">{{.Nama}}</td>
-                        <td>{{f1 .Jumlah}}</td>
-                        <td>{{f1 .Gizi.Kalori}}</td>
-                        <td>{{f1 .Gizi.Protein}}</td>
-                        <td>{{f1 .Gizi.Lemak}}</td>
-                        <td>{{f1 .Gizi.Karbohidrat}}</td>
-                    </tr>
-                    {{else}}
-                    <tr>
-                        <td colspan="6" class="kosong-kecil">Belum ada bahan. <a href="/menu/{{$m.ID}}/edit">Tambah bahan</a></td>
-                    </tr>
-                    {{end}}
-                </tbody>
-                <tfoot>
-                    <tr>
-                        <td colspan="2"><strong>Total menu</strong></td>
+                        <td><strong>Total menu</strong></td>
                         <td><strong>{{f1 $m.Total.Kalori}}</strong></td>
                         <td><strong>{{f1 $m.Total.Protein}}</strong></td>
                         <td><strong>{{f1 $m.Total.Lemak}}</strong></td>
                         <td><strong>{{f1 $m.Total.Karbohidrat}}</strong></td>
                     </tr>
                     <tr>
-                        <td colspan="2"><strong>Per porsi</strong></td>
+                        <td><strong>Per porsi</strong></td>
                         <td>{{f1 $m.PerPorsi.Kalori}}</td>
                         <td>{{f1 $m.PerPorsi.Protein}}</td>
                         <td>{{f1 $m.PerPorsi.Lemak}}</td>
                         <td>{{f1 $m.PerPorsi.Karbohidrat}}</td>
                     </tr>
-                </tfoot>
+                </tbody>
             </table>
 
             <div class="resep-ai">

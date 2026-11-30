@@ -37,149 +37,124 @@ func dbHitungMenu(ctx context.Context) (map[string]int, error) {
 	return hasil, rows.Err()
 }
 
+// Kolom gizi disimpan langsung pada tabel menu dan nilainya per porsi.
+const kolomMenu = `
+	id, nama, COALESCE(deskripsi,''), kelompok,
+	COALESCE(sasaran_detail,''), porsi,
+	COALESCE(kalori,0), COALESCE(protein,0), COALESCE(lemak,0),
+	COALESCE(karbohidrat,0), COALESCE(zat_besi,0), COALESCE(seng,0),
+	COALESCE(vitamin_a,0), COALESCE(vitamin_c,0)
+`
+
+func scanMenu(row interface{ Scan(...any) error }, m *Menu) error {
+	return row.Scan(
+		&m.ID, &m.Nama, &m.Deskripsi, &m.Kelompok, &m.SasaranDetail, &m.Porsi,
+		&m.Kalori, &m.Protein, &m.Lemak, &m.Karbohidrat,
+		&m.ZatBesi, &m.Seng, &m.VitaminA, &m.VitaminC,
+	)
+}
+
 // Daftar menu. kelompok kosong = semua kelompok.
 func dbSemuaMenu(ctx context.Context, kelompok string) ([]Menu, error) {
 	rows, err := db.Query(ctx, `
-		SELECT id, nama, COALESCE(deskripsi,''), kelompok,
-		       COALESCE(sasaran_detail,''), porsi
+		SELECT `+kolomMenu+`
 		FROM menu
 		WHERE ($1::text = '' OR kelompok = $1::text)
 		ORDER BY nama`, kelompok)
 	if err != nil {
 		return nil, err
 	}
+	defer rows.Close()
 
-	var hasil []Menu
-	posisi := map[int]int{}
+	hasil := make([]Menu, 0)
 	for rows.Next() {
 		var m Menu
-		if err := rows.Scan(&m.ID, &m.Nama, &m.Deskripsi, &m.Kelompok, &m.SasaranDetail, &m.Porsi); err != nil {
-			rows.Close()
+		if err := scanMenu(rows, &m); err != nil {
 			return nil, err
 		}
-		posisi[m.ID] = len(hasil)
 		hasil = append(hasil, m)
 	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-
-	// bahan dari semua menu yang termasuk filter, diambil sekaligus
-	mb, err := db.Query(ctx, `
-		SELECT mb.menu_id, mb.bahan_id, mb.jumlah
-		FROM menu_bahan mb
-		JOIN menu m ON m.id = mb.menu_id
-		WHERE ($1::text = '' OR m.kelompok = $1::text)
-		ORDER BY mb.id`, kelompok)
-	if err != nil {
-		return nil, err
-	}
-	defer mb.Close()
-
-	for mb.Next() {
-		var menuID int
-		var bm BahanMenu
-		if err := mb.Scan(&menuID, &bm.BahanID, &bm.Jumlah); err != nil {
-			return nil, err
-		}
-		if i, ok := posisi[menuID]; ok {
-			hasil[i].Isi = append(hasil[i].Isi, bm)
-		}
-	}
-	return hasil, mb.Err()
+	return hasil, rows.Err()
 }
 
 func dbMenuByID(ctx context.Context, id int) (Menu, error) {
 	var m Menu
 	err := db.QueryRow(ctx, `
-		SELECT id, nama, COALESCE(deskripsi,''), kelompok,
-		       COALESCE(sasaran_detail,''), porsi
-		FROM menu WHERE id=$1`, id).
-		Scan(&m.ID, &m.Nama, &m.Deskripsi, &m.Kelompok, &m.SasaranDetail, &m.Porsi)
-	if err != nil {
-		return m, err
-	}
-
-	rows, err := db.Query(ctx, `SELECT bahan_id, jumlah FROM menu_bahan WHERE menu_id=$1 ORDER BY id`, id)
-	if err != nil {
-		return m, err
-	}
-	defer rows.Close()
-
-	for rows.Next() {
-		var bm BahanMenu
-		if err := rows.Scan(&bm.BahanID, &bm.Jumlah); err != nil {
-			return m, err
-		}
-		m.Isi = append(m.Isi, bm)
-	}
-	return m, rows.Err()
-}
-
-func sisipBahanMenu(ctx context.Context, tx pgx.Tx, menuID int, isi []BahanMenu) error {
-	for _, b := range isi {
-		if _, err := tx.Exec(ctx,
-			`INSERT INTO menu_bahan (menu_id, bahan_id, jumlah) VALUES ($1,$2,$3)`,
-			menuID, b.BahanID, b.Jumlah); err != nil {
-			return err
-		}
-	}
-	return nil
+		SELECT `+kolomMenu+`, COALESCE(gambar_content_type, '')
+		FROM menu
+		WHERE id=$1`, id).Scan(
+		&m.ID, &m.Nama, &m.Deskripsi, &m.Kelompok, &m.SasaranDetail, &m.Porsi,
+		&m.Kalori, &m.Protein, &m.Lemak, &m.Karbohidrat,
+		&m.ZatBesi, &m.Seng, &m.VitaminA, &m.VitaminC, &m.GambarContentType,
+	)
+	return m, err
 }
 
 func dbTambahMenu(ctx context.Context, m Menu) error {
-	tx, err := db.Begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback(ctx)
-
-	var id int
-	err = tx.QueryRow(ctx, `
-		INSERT INTO menu (nama, deskripsi, kelompok, sasaran_detail, porsi)
-		VALUES ($1,$2,$3,NULLIF($4,''),$5) RETURNING id`,
-		m.Nama, m.Deskripsi, m.Kelompok, m.SasaranDetail, m.Porsi).Scan(&id)
-	if err != nil {
-		return err
-	}
-	if err := sisipBahanMenu(ctx, tx, id, m.Isi); err != nil {
-		return err
-	}
-	return tx.Commit(ctx)
+	_, err := db.Exec(ctx, `
+		INSERT INTO menu (
+			nama, deskripsi, kelompok, sasaran_detail, porsi,
+			kalori, protein, lemak, karbohidrat,
+			zat_besi, seng, vitamin_a, vitamin_c,
+			gambar, gambar_content_type
+		)
+		VALUES (
+			$1, $2, $3, NULLIF($4,''), $5,
+			$6, $7, $8, $9, $10, $11, $12, $13, $14, NULLIF($15,'')
+		)`,
+		m.Nama, m.Deskripsi, m.Kelompok, m.SasaranDetail, m.Porsi,
+		m.Kalori, m.Protein, m.Lemak, m.Karbohidrat,
+		m.ZatBesi, m.Seng, m.VitaminA, m.VitaminC,
+		m.Gambar, m.GambarContentType,
+	)
+	return err
 }
 
 func dbUbahMenu(ctx context.Context, m Menu) error {
-	tx, err := db.Begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback(ctx)
-
-	tag, err := tx.Exec(ctx, `
+	tag, err := db.Exec(ctx, `
 		UPDATE menu
-		SET nama=$1, deskripsi=$2, kelompok=$3, sasaran_detail=NULLIF($4,''), porsi=$5
-		WHERE id=$6`,
-		m.Nama, m.Deskripsi, m.Kelompok, m.SasaranDetail, m.Porsi, m.ID)
+		SET nama=$1,
+			deskripsi=$2,
+			kelompok=$3,
+			sasaran_detail=NULLIF($4,''),
+			porsi=$5,
+			kalori=$6,
+			protein=$7,
+			lemak=$8,
+			karbohidrat=$9,
+			zat_besi=$10,
+			seng=$11,
+			vitamin_a=$12,
+			vitamin_c=$13,
+			gambar=COALESCE($14::bytea, gambar),
+			gambar_content_type=COALESCE(NULLIF($15, ''), gambar_content_type)
+		WHERE id=$16`,
+		m.Nama, m.Deskripsi, m.Kelompok, m.SasaranDetail, m.Porsi,
+		m.Kalori, m.Protein, m.Lemak, m.Karbohidrat,
+		m.ZatBesi, m.Seng, m.VitaminA, m.VitaminC,
+		m.Gambar, m.GambarContentType, m.ID,
+	)
 	if err != nil {
 		return err
 	}
 	if tag.RowsAffected() == 0 {
 		return pgx.ErrNoRows
 	}
+	return nil
+}
 
-	if _, err := tx.Exec(ctx, `DELETE FROM menu_bahan WHERE menu_id=$1`, m.ID); err != nil {
-		return err
-	}
-	if err := sisipBahanMenu(ctx, tx, m.ID, m.Isi); err != nil {
-		return err
-	}
-	return tx.Commit(ctx)
+func dbMenuGambarByID(ctx context.Context, id int) ([]byte, string, error) {
+	var gambar []byte
+	var contentType string
+	err := db.QueryRow(ctx, `
+		SELECT gambar, COALESCE(gambar_content_type, '')
+		FROM menu
+		WHERE id=$1`, id).Scan(&gambar, &contentType)
+	return gambar, contentType, err
 }
 
 func dbHapusMenu(ctx context.Context, id int) error {
-	// menu_bahan ikut terhapus (ON DELETE CASCADE),
-	// resep AI tetap ada dan menu_id-nya menjadi NULL (ON DELETE SET NULL)
+	// Relasi resep AI tetap mengikuti aturan foreign key yang sudah ada.
 	_, err := db.Exec(ctx, `DELETE FROM menu WHERE id=$1`, id)
 	return err
 }
@@ -196,7 +171,7 @@ func dbResepTaut(ctx context.Context) ([]ResepTaut, error) {
 	}
 	defer rows.Close()
 
-	var hasil []ResepTaut
+	hasil := make([]ResepTaut, 0)
 	for rows.Next() {
 		var t ResepTaut
 		if err := rows.Scan(&t.ResepID, &t.Nama, &t.MenuID, &t.MenuNama); err != nil {
