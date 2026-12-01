@@ -1,124 +1,378 @@
+
 <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{.Judul}} - Dapur Cerdas</title>
-    <link rel="stylesheet" href="/static/css/menu.css?v=11">
-    <link rel="stylesheet" href="/static/css/resep.css?v=11">
+    <link rel="stylesheet" href="/static/css/menu.css?v=19">
+    <link rel="stylesheet" href="/static/css/resep.css?v=19">
+
+    <style>
+        .gambar-upload {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .gambar-preview {
+            display: block;
+            max-width: 100%;
+            width: 280px;
+            max-height: 220px;
+            object-fit: cover;
+            border-radius: 12px;
+            border: 1px solid #ddd;
+        }
+
+        .gambar-preview[hidden] {
+            display: none;
+        }
+
+        .gambar-info {
+            color: #666;
+            font-size: 13px;
+        }
+    </style>
 </head>
+
 <body>
 
     <header class="header">
         <div class="header-left">
-            <img src="/static/img/logo_dapur_cerdas.png" alt="Logo Dapur Cerdas">
+            <img src="/static/img/logo_dapur_cerdas.png"
+                 alt="Logo Dapur Cerdas">
+
             <div>
                 <h1>{{.Judul}}</h1>
-                <p>Pilih bahan pangan dan jumlah gramnya</p>
+                <p>Kelola menu dan informasi kandungan gizinya</p>
             </div>
         </div>
-        <a href="/menu" class="back-button">← Menu</a>
+
+        <a href="/menu" class="back-button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+            <span>Daftar Menu</span>
+        </a>
     </header>
 
     <main class="container narrow">
-        <form method="POST" action="{{.Action}}">
 
+        <form method="POST"
+              action="{{.Action}}"
+              enctype="multipart/form-data">
+
+            <!-- INFORMASI MENU -->
             <section class="form-card">
-                <h3>Info Menu</h3>
+
+                <h3>Informasi Menu</h3>
+
                 <div class="form-grid">
+
                     <div class="field span-2">
                         <label for="nama">Nama Menu</label>
-                        <input type="text" id="nama" name="nama" value="{{.Menu.Nama}}" placeholder="Contoh: Bubur Ayam Sayur" required>
+                        <input
+                            type="text"
+                            id="nama"
+                            name="nama"
+                            value="{{.Menu.Nama}}"
+                            placeholder="Contoh: Nasi Goreng Sayur"
+                            required
+                        >
                     </div>
+
                     <div class="field">
                         <label for="kelompok">Kelompok</label>
-                        <select id="kelompok" name="kelompok" required>
+
+                        <select id="kelompok"
+                                name="kelompok"
+                                required>
+
                             {{range .DaftarKelompok}}
-                            <option value="{{.}}" {{if eq . $.Menu.Kelompok}}selected{{end}}>{{.}}</option>
+                            <option value="{{.}}"
+                                {{if eq . $.Menu.Kelompok}}selected{{end}}>
+                                {{.}}
+                            </option>
                             {{end}}
+
                         </select>
                     </div>
+
                     <div class="field">
                         <label for="porsi">Jumlah Porsi</label>
-                        <input type="number" id="porsi" name="porsi" min="1" step="1" value="{{.Menu.Porsi}}" required>
+
+                        <input
+                            type="number"
+                            id="porsi"
+                            name="porsi"
+                            min="1"
+                            step="1"
+                            value="{{.Menu.Porsi}}"
+                            required
+                        >
                     </div>
+
                     <div class="field span-2">
-                        <label for="sasaran_detail">Sasaran Detail (opsional)</label>
-                        <input type="text" id="sasaran_detail" name="sasaran_detail" value="{{.Menu.SasaranDetail}}" placeholder="Contoh: Trimester 2, atau Usia 6-8 bulan">
+                        <label for="sasaran_detail">
+                            Sasaran Detail (opsional)
+                        </label>
+
+                        <input
+                            type="text"
+                            id="sasaran_detail"
+                            name="sasaran_detail"
+                            value="{{.Menu.SasaranDetail}}"
+                            placeholder="Contoh: Trimester 2 atau Usia 6-8 bulan"
+                        >
                     </div>
+
                     <div class="field span-2">
-                        <label for="deskripsi">Deskripsi (opsional)</label>
-                        <input type="text" id="deskripsi" name="deskripsi" value="{{.Menu.Deskripsi}}" placeholder="Keterangan singkat">
+                        <label for="deskripsi">
+                            Deskripsi (opsional)
+                        </label>
+
+                        <input
+                            type="text"
+                            id="deskripsi"
+                            name="deskripsi"
+                            value="{{.Menu.Deskripsi}}"
+                            placeholder="Keterangan singkat mengenai menu"
+                        >
                     </div>
-                </div>
-            </section>
 
-            <section class="form-card">
-                <h3>Bahan Pangan <span class="hint">jumlah dalam gram</span></h3>
+                    <!-- UPLOAD GAMBAR MENU -->
+                    <div class="field span-2">
 
-                {{if not .Opsi}}
-                <p class="peringatan">Belum ada bahan pangan. <a href="/bahan/tambah">Tambah bahan dulu</a> sebelum membuat menu.</p>
-                {{end}}
+                        <label for="gambar">
+                            Gambar Menu (opsional)
+                        </label>
 
-                <div id="daftar-bahan">
-                    {{range .Menu.Isi}}
-                    {{$bid := .BahanID}}
-                    <div class="baris-bahan">
-                        <select name="bahan_id" required>
-                            <option value="">Pilih bahan</option>
-                            {{range $.Opsi}}
-                            <option value="{{.ID}}" {{if eq .ID $bid}}selected{{end}}>{{.Label}}</option>
+                        <div class="gambar-upload">
+
+                            {{if .Menu.GambarContentType}}
+
+                            <img
+                                id="gambar-preview"
+                                class="gambar-preview"
+                                src="/menu/{{.Menu.ID}}/gambar"
+                                alt="Gambar menu saat ini"
+                            >
+
+                            {{else}}
+
+                            <img
+                                id="gambar-preview"
+                                class="gambar-preview"
+                                alt="Pratinjau gambar"
+                                hidden
+                            >
+
                             {{end}}
-                        </select>
-                        <input type="number" name="jumlah" step="any" min="0" value="{{angka .Jumlah}}" placeholder="Gram" required>
-                        <button type="button" class="btn-hapus-baris" title="Hapus baris">✕</button>
-                    </div>
-                    {{end}}
-                </div>
 
-                <button type="button" id="tambah-baris" class="btn-tambah-baris">+ Tambah Bahan</button>
-                <p class="hint-bawah">Bahan yang dicari belum ada? <a href="/bahan/tambah" target="_blank">Tambah bahan baru</a> (tab baru), lalu muat ulang halaman ini.</p>
+                            <input
+                                type="file"
+                                id="gambar"
+                                name="gambar"
+                                accept="image/jpeg,image/png,image/webp,image/gif"
+                            >
+
+                            <span class="gambar-info">
+                                Format JPG, PNG, WEBP, atau GIF.
+                                Maksimal ukuran 5 MB.
+                                Kosongkan jika ingin mempertahankan
+                                gambar yang sudah ada.
+                            </span>
+
+                        </div>
+                    </div>
+
+                </div>
             </section>
 
+
+            <!-- INFORMASI KANDUNGAN GIZI -->
+            <section class="form-card">
+
+                <h3>Informasi Kandungan Gizi</h3>
+
+                <p class="hint-bawah">
+                    Masukkan kandungan gizi untuk satu porsi menu.
+                </p>
+
+                <div class="form-grid">
+
+                    <div class="field">
+                        <label for="kalori">Kalori (kkal)</label>
+
+                        <input
+                            type="number"
+                            id="kalori"
+                            name="kalori"
+                            min="0"
+                            step="any"
+                            value="{{angka .Menu.Kalori}}"
+                            placeholder="Contoh: 250"
+                            required
+                        >
+                    </div>
+
+                    <div class="field">
+                        <label for="protein">Protein (gram)</label>
+
+                        <input
+                            type="number"
+                            id="protein"
+                            name="protein"
+                            min="0"
+                            step="any"
+                            value="{{angka .Menu.Protein}}"
+                            placeholder="Contoh: 12"
+                            required
+                        >
+                    </div>
+
+                    <div class="field">
+                        <label for="lemak">Lemak (gram)</label>
+
+                        <input
+                            type="number"
+                            id="lemak"
+                            name="lemak"
+                            min="0"
+                            step="any"
+                            value="{{angka .Menu.Lemak}}"
+                            placeholder="Contoh: 8"
+                            required
+                        >
+                    </div>
+
+                    <div class="field">
+                        <label for="karbohidrat">
+                            Karbohidrat (gram)
+                        </label>
+
+                        <input
+                            type="number"
+                            id="karbohidrat"
+                            name="karbohidrat"
+                            min="0"
+                            step="any"
+                            value="{{angka .Menu.Karbohidrat}}"
+                            placeholder="Contoh: 35"
+                            required
+                        >
+                    </div>
+
+                    <div class="field">
+                        <label for="zat_besi">Zat Besi (mg)</label>
+
+                        <input
+                            type="number"
+                            id="zat_besi"
+                            name="zat_besi"
+                            min="0"
+                            step="any"
+                            value="{{angka .Menu.ZatBesi}}"
+                            placeholder="Contoh: 2"
+                        >
+                    </div>
+
+                    <div class="field">
+                        <label for="seng">Seng (mg)</label>
+
+                        <input
+                            type="number"
+                            id="seng"
+                            name="seng"
+                            min="0"
+                            step="any"
+                            value="{{angka .Menu.Seng}}"
+                            placeholder="Contoh: 1.5"
+                        >
+                    </div>
+
+                    <div class="field">
+                        <label for="vitamin_a">Vitamin A (mcg)</label>
+
+                        <input
+                            type="number"
+                            id="vitamin_a"
+                            name="vitamin_a"
+                            min="0"
+                            step="any"
+                            value="{{angka .Menu.VitaminA}}"
+                            placeholder="Contoh: 150"
+                        >
+                    </div>
+
+                    <div class="field">
+                        <label for="vitamin_c">Vitamin C (mg)</label>
+
+                        <input
+                            type="number"
+                            id="vitamin_c"
+                            name="vitamin_c"
+                            min="0"
+                            step="any"
+                            value="{{angka .Menu.VitaminC}}"
+                            placeholder="Contoh: 15"
+                        >
+                    </div>
+
+                </div>
+            </section>
+
+
+            <!-- TOMBOL -->
             <div class="form-actions">
-                <a href="/menu" class="btn-batal">Batal</a>
-                <button type="submit" class="btn-simpan">Simpan Menu</button>
+
+                <a href="/menu" class="btn-batal">
+                    Batal
+                </a>
+
+                <button type="submit" class="btn-simpan">
+                    Simpan Menu
+                </button>
+
             </div>
+
         </form>
     </main>
 
-    <template id="tpl-baris">
-        <div class="baris-bahan">
-            <select name="bahan_id" required>
-                <option value="">Pilih bahan</option>
-                {{range .Opsi}}
-                <option value="{{.ID}}">{{.Label}}</option>
-                {{end}}
-            </select>
-            <input type="number" name="jumlah" step="any" min="0" placeholder="Gram" required>
-            <button type="button" class="btn-hapus-baris" title="Hapus baris">✕</button>
-        </div>
-    </template>
 
+    <!-- PREVIEW GAMBAR -->
     <script>
-        const daftar = document.getElementById('daftar-bahan');
-        const tpl = document.getElementById('tpl-baris');
+        const inputGambar = document.getElementById("gambar");
+        const previewGambar = document.getElementById("gambar-preview");
 
-        function tambahBaris() {
-            daftar.appendChild(tpl.content.cloneNode(true));
-        }
+        inputGambar.addEventListener("change", function () {
 
-        document.getElementById('tambah-baris').addEventListener('click', tambahBaris);
+            const file = this.files && this.files[0];
 
-        daftar.addEventListener('click', function (e) {
-            if (e.target.classList.contains('btn-hapus-baris')) {
-                e.target.closest('.baris-bahan').remove();
+            if (!file) return;
+
+            const formatDiizinkan = [
+                "image/jpeg",
+                "image/png",
+                "image/webp",
+                "image/gif"
+            ];
+
+            if (!formatDiizinkan.includes(file.type)) {
+                alert("Format gambar harus JPG, PNG, WEBP, atau GIF.");
+                this.value = "";
+                return;
             }
-        });
 
-        if (daftar.children.length === 0) {
-            tambahBaris();
-        }
+            if (file.size > 5 * 1024 * 1024) {
+                alert("Ukuran gambar maksimal 5 MB.");
+                this.value = "";
+                return;
+            }
+
+            previewGambar.src = URL.createObjectURL(file);
+            previewGambar.hidden = false;
+
+        });
     </script>
 
 </body>

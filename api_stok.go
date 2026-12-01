@@ -248,6 +248,37 @@ func apiUbahStok(w http.ResponseWriter, r *http.Request) {
 func apiHapusStok(w http.ResponseWriter, r *http.Request) {
 	u, _ := penggunaKonteks(r.Context())
 	id, _ := strconv.ParseInt(r.PathValue("id"), 10, 64)
+
+	// Catat ke waste_log jika stok yang dihapus user sudah berstatus kedaluwarsa.
+	var bahanID int64
+	var namaBahan, satuan string
+	var jumlah float64
+	var expiredAt *string
+	var sudahExpired bool
+	err := db.QueryRow(r.Context(), `
+		SELECT s.bahan_pangan_id, COALESCE(i.name,''), COALESCE(s.jumlah::float8,0), COALESCE(s.satuan,''),
+		       s.tanggal_kadaluarsa::text,
+		       (s.tanggal_kadaluarsa IS NOT NULL AND s.tanggal_kadaluarsa < CURRENT_DATE)
+		FROM stok s
+		LEFT JOIN ingredients_master i ON i.id = s.bahan_pangan_id
+		WHERE s.id = $1 AND s.user_id = $2`, id, u.ID).
+		Scan(&bahanID, &namaBahan, &jumlah, &satuan, &expiredAt, &sudahExpired)
+	if err != nil {
+		if tidakAda(err) {
+			kirimPesan(w, http.StatusNotFound, "Stok tidak ditemukan")
+			return
+		}
+		kirimPesan(w, http.StatusInternalServerError, "Gagal memuat stok")
+		return
+	}
+
+	if sudahExpired && jumlah > 0 {
+		_, _ = db.Exec(r.Context(), `
+			INSERT INTO waste_log (user_id, bahan_id, nama_bahan, jumlah, satuan, tanggal_kadaluarsa)
+			VALUES ($1, $2, $3, $4, $5, $6::date)`,
+			u.ID, bahanID, namaBahan, jumlah, satuan, expiredAt)
+	}
+
 	tag, err := db.Exec(r.Context(), `DELETE FROM stok WHERE id = $1 AND user_id = $2`, id, u.ID)
 	if err != nil || tag.RowsAffected() == 0 {
 		kirimPesan(w, http.StatusNotFound, "Stok tidak ditemukan")

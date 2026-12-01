@@ -68,3 +68,25 @@ func gramUntukGizi(jumlah float64, satuan string) (float64, bool) {
 	}
 	return keGramViaMl(jumlah, satuan)
 }
+
+// estimasiGramSatuanHitung mengonversi satuan hitung dapur menjadi estimasi gram
+// untuk agregasi berat (kg) pada monitoring food waste dan penghematan.
+var estimasiGramSatuanHitung = map[string]float64{
+	"butir": 55, "buah": 80, "biji": 20, "siung": 5, "ruas": 10, "potong": 50,
+	"iris": 25, "batang": 15, "lembar": 5, "helai": 3, "daun": 3,
+}
+
+// keKgEstimasi mengonversi jumlah bahan dalam berbagai satuan dapur ke kilogram.
+func keKgEstimasi(jumlah float64, satuan string) float64 {
+	if jumlah <= 0 {
+		return 0
+	}
+	if g, ok := gramUntukGizi(jumlah, satuan); ok {
+		return g / 1000
+	}
+	if gPerUnit, ok := estimasiGramSatuanHitung[normalSatuan(satuan)]; ok {
+		return (jumlah * gPerUnit) / 1000
+	}
+	// Fallback konservatif bila satuan tidak dikenal (mis. "bungkus"/"porsi" -> 100 g)
+	return (jumlah * 100) / 1000
+}

@@ -73,17 +73,18 @@ func buatNotifikasi(userID, title, message, tipe string) error {
 	return err
 }
 
-// Cron job: hapus bahan expired >3 hari dan kirim notifikasi
+// Cron job: hapus bahan expired >3 hari, catat ke waste_log, dan kirim notifikasi
 func hapusBahanKadaluarsa() error {
 	// Tanggal 3 hari yang lalu dari expired_date
 	cutoff := time.Now().AddDate(0, 0, -3).Format("2006-01-02")
 
-	// Ambil bahan yang akan dihapus
+	// Ambil bahan yang akan dihapus beserta jumlah dan satuannya untuk dicatat sebagai food waste
 	rows, err := db.Query(context.Background(), `
-		SELECT s.id::text, s.user_id::text, i.name, s.tanggal_kadaluarsa::text
+		SELECT s.id::text, s.user_id::text, s.bahan_pangan_id, i.name,
+		       COALESCE(s.jumlah::float8, 0), COALESCE(s.satuan, ''), s.tanggal_kadaluarsa::text
 		FROM stok s
 		JOIN ingredients_master i ON i.id = s.bahan_pangan_id
-		WHERE s.tanggal_kadaluarsa IS NOT NULL 
+		WHERE s.tanggal_kadaluarsa IS NOT NULL
 		  AND s.tanggal_kadaluarsa < $1::date
 	`, cutoff)
 	if err != nil {
@@ -94,21 +95,32 @@ func hapusBahanKadaluarsa() error {
 	type stokHapus struct {
 		id        string
 		userID    string
+		bahanID   int64
 		namaBahan string
+		jumlah    float64
+		satuan    string
 		expiredAt string
 	}
 	var toDelete []stokHapus
 	for rows.Next() {
 		var s stokHapus
-		if err := rows.Scan(&s.id, &s.userID, &s.namaBahan, &s.expiredAt); err != nil {
+		if err := rows.Scan(&s.id, &s.userID, &s.bahanID, &s.namaBahan, &s.jumlah, &s.satuan, &s.expiredAt); err != nil {
 			continue
 		}
 		toDelete = append(toDelete, s)
 	}
 
-	// Hapus dan buat notifikasi
+	// Catat ke waste_log sebelum menghapus stok agar riwayat food waste tidak hilang
 	for _, s := range toDelete {
 		_, err := db.Exec(context.Background(), `
+			INSERT INTO waste_log (user_id, bahan_id, nama_bahan, jumlah, satuan, tanggal_kadaluarsa)
+			VALUES ($1, $2, $3, $4, $5, $6::date)
+		`, s.userID, s.bahanID, s.namaBahan, s.jumlah, s.satuan, s.expiredAt)
+		if err != nil {
+			continue
+		}
+
+		_, err = db.Exec(context.Background(), `
 			DELETE FROM stok WHERE id = $1
 		`, s.id)
 		if err != nil {

@@ -27,7 +27,8 @@ type Bahan struct {
 	Seng        float64
 	VitaminA    float64
 	VitaminC    float64
-	Gambar      string // alamat foto, contoh /static/uploads/bahan/ab12cd.jpg
+	HargaPerKg  float64 // harga rata-rata per kg (Rp), opsional
+	Gambar      string  // alamat foto, contoh /static/uploads/bahan/ab12cd.jpg
 }
 
 // Satu baris dari tabel ingredient_categories
@@ -108,6 +109,7 @@ func bacaForm(r *http.Request) (Bahan, string) {
 		Seng:        parseFloat(r.FormValue("seng")),
 		VitaminA:    parseFloat(r.FormValue("vitamin_a")),
 		VitaminC:    parseFloat(r.FormValue("vitamin_c")),
+		HargaPerKg:  parseFloat(r.FormValue("harga_per_kg")),
 	}
 
 	// Kolom database numeric(6,2): maksimal 9999.99, tidak boleh negatif
@@ -118,6 +120,9 @@ func bacaForm(r *http.Request) (Bahan, string) {
 		if v < 0 || v > batasAngka {
 			return Bahan{}, "Nilai gizi harus antara 0 dan 9999.99"
 		}
+	}
+	if b.HargaPerKg < 0 || b.HargaPerKg > 999999999 {
+		return Bahan{}, "Harga per kg tidak valid"
 	}
 
 	return b, ""
@@ -152,6 +157,7 @@ func tampilkanForm(w http.ResponseWriter, r *http.Request, data FormBahan) {
 		return
 	}
 
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := tmpl.Execute(w, data); err != nil {
 		http.Error(w, "Gagal menampilkan form: "+err.Error(), http.StatusInternalServerError)
 	}
@@ -185,6 +191,7 @@ func bahanPanganPage(w http.ResponseWriter, r *http.Request) {
 		DaftarBahan: daftar,
 	}
 
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := tmpl.Execute(w, data); err != nil {
 		http.Error(w, "Gagal menampilkan halaman bahan pangan: "+err.Error(), http.StatusInternalServerError)
 	}

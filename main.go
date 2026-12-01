@@ -48,6 +48,7 @@ func main() {
 
 	http.HandleFunc("/dashboard", requireLogin(dashboardPage))
 	http.HandleFunc("/profil", requireLogin(profilPage))
+	http.HandleFunc("/profil/foto", requireLogin(profilFotoHandler))
 	http.HandleFunc("/bahan", requireLogin(bahanPanganPage))
 	http.HandleFunc("/bahan-pangan", requireLogin(bahanPanganPage))
 	http.HandleFunc("/bahan/tambah", requireLogin(tambahBahanPage))

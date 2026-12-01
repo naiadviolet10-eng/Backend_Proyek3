@@ -25,6 +25,8 @@ func jalankanMigrasi(ctx context.Context) {
 			updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_admin_users_username ON public.admin_users (LOWER(username))`,
+		`ALTER TABLE public.admin_users ADD COLUMN IF NOT EXISTS foto_data bytea`,
+		`ALTER TABLE public.admin_users ADD COLUMN IF NOT EXISTS foto_content_type text NOT NULL DEFAULT ''`,
 
 		`CREATE TABLE IF NOT EXISTS cooking_logs (
 			id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -186,6 +188,23 @@ func jalankanMigrasi(ctx context.Context) {
 			SELECT 1 FROM food_logs fl
 			WHERE fl.child_id = ch.id AND fl.resep_id = cl.recipe_id AND fl.created_at = cl.cooked_at
 		)`,
+
+		// Harga rata-rata per kg (opsional) untuk estimasi penghematan di Monitoring
+		`ALTER TABLE ingredients_master ADD COLUMN IF NOT EXISTS harga_per_kg numeric(12,2) NOT NULL DEFAULT 0`,
+
+		// Catatan bahan pangan yang terbuang / kadaluarsa sebelum dihapus dari stok
+		`CREATE TABLE IF NOT EXISTS waste_log (
+			id                 uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+			user_id            uuid NOT NULL,
+			bahan_id           bigint,
+			nama_bahan         text NOT NULL DEFAULT '',
+			jumlah             float8 NOT NULL DEFAULT 0,
+			satuan             text NOT NULL DEFAULT '',
+			tanggal_kadaluarsa date,
+			dihapus_pada       timestamptz NOT NULL DEFAULT now()
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_waste_log_user ON waste_log (user_id)`,
+		`CREATE INDEX IF NOT EXISTS idx_waste_log_dihapus ON waste_log (dihapus_pada DESC)`,
 
 		`CREATE INDEX IF NOT EXISTS idx_cooking_logs_user_cooked ON cooking_logs (user_id, cooked_at DESC)`,
 		`CREATE INDEX IF NOT EXISTS idx_maternal_profiles_user ON maternal_profiles (user_id)`,

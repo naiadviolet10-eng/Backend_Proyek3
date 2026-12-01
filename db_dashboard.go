@@ -16,17 +16,28 @@ type Aktivitas struct {
 }
 
 type Ringkasan struct {
-	TotalBahan     int
-	TotalResep     int
-	TotalMenu      int
-	MenuTanpaBahan int // menu yang belum punya bahan
-	MenuTanpaResep int // menu yang belum punya resep dari AI
-	Aktivitas      []Aktivitas
+	TotalBahan        int
+	TotalResep        int
+	TotalMenu         int
+	TotalPengguna     int
+	MenuTanpaGizi     int // menu yang kandungan gizinya belum diisi admin
+	MenuTanpaGambar   int // menu yang belum memiliki foto
+	MenuUmum          int
+	MenuIbuHamil      int
+	MenuIbuMenyusui   int
+	MenuBalita        int
+	BahanDigunakan    string
+	BahanTerbuang     string
+	EfisiensiBahan    string
+	EfisiensiBar      string
+	TotalPenghematan  string
+	BahanDimanfaatkan string
+	Aktivitas         []Aktivitas
 }
 
 // Dipanggil langsung dari template: {{.PerluPerhatian}}
 func (r Ringkasan) PerluPerhatian() int {
-	return r.MenuTanpaBahan + r.MenuTanpaResep
+	return r.MenuTanpaGizi + r.MenuTanpaGambar
 }
 
 // HELPER
@@ -95,16 +106,33 @@ func dbRingkasan(ctx context.Context) Ringkasan {
 	var r Ringkasan
 
 	r.TotalBahan = hitung(ctx, `SELECT count(*) FROM ingredients_master`)
-	r.TotalResep = hitung(ctx, `SELECT count(*) FROM resep`)
+	r.TotalResep = hitung(ctx, `SELECT count(*) FROM resep`) + hitung(ctx, `SELECT count(*) FROM public.resep_tersimpan`)
 	r.TotalMenu = hitung(ctx, `SELECT count(*) FROM menu`)
+	r.TotalPengguna = hitung(ctx, `SELECT count(*) FROM public.users`)
 
-	r.MenuTanpaBahan = hitung(ctx, `
-		SELECT count(*) FROM menu m
-		WHERE NOT EXISTS (SELECT 1 FROM menu_bahan mb WHERE mb.menu_id = m.id)`)
+	r.MenuTanpaGizi = hitung(ctx, `
+		SELECT count(*) FROM menu
+		WHERE COALESCE(kalori, 0) <= 0`)
 
-	r.MenuTanpaResep = hitung(ctx, `
-		SELECT count(*) FROM menu m
-		WHERE NOT EXISTS (SELECT 1 FROM resep rs WHERE rs.menu_id = m.id)`)
+	r.MenuTanpaGambar = hitung(ctx, `
+		SELECT count(*) FROM menu
+		WHERE gambar IS NULL OR COALESCE(gambar_content_type, '') = ''`)
+
+	if perKelompok, err := dbHitungMenu(ctx); err == nil {
+		r.MenuUmum = perKelompok["Umum"]
+		r.MenuIbuHamil = perKelompok["Ibu Hamil"]
+		r.MenuIbuMenyusui = perKelompok["Ibu Menyusui"]
+		r.MenuBalita = perKelompok["Balita"]
+	}
+
+	digunakanKg, terbuangKg, penghematanRp := hitungFoodWasteDanPenghematan(ctx)
+	_, efisiensi, barWidth := hitungMetrikWaste(digunakanKg, terbuangKg)
+	r.BahanDigunakan = formatAngkaRapi(digunakanKg, 2)
+	r.BahanTerbuang = formatAngkaRapi(terbuangKg, 2)
+	r.EfisiensiBahan = formatAngkaRapi(efisiensi, 1)
+	r.EfisiensiBar = formatAngkaRapi(barWidth, 1)
+	r.TotalPenghematan = formatRupiah(penghematanRp)
+	r.BahanDimanfaatkan = r.BahanDigunakan
 
 	r.Aktivitas = dbAktivitas(ctx)
 	return r

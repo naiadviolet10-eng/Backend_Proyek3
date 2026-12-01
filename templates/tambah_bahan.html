@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{.Judul}} - Dapur Cerdas</title>
-    <link rel="stylesheet" href="/static/css/tambah_bahan.css?v=11">
+    <link rel="stylesheet" href="/static/css/tambah_bahan.css?v=14">
 </head>
 <body>
 
@@ -17,7 +17,10 @@
             </div>
         </div>
 
-        <a href="/bahan" class="back-button">← Bahan Pangan</a>
+        <a href="/bahan" class="back-button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+            <span>Bahan Pangan</span>
+        </a>
     </header>
 
     <main class="container">
@@ -50,6 +53,13 @@
                         <input type="text" id="satuan" name="satuan"
                                value="{{.Bahan.Satuan}}"
                                placeholder="butir, sdm, potong" maxlength="20" required>
+                    </div>
+
+                    <div class="field span-2">
+                        <label for="harga_per_kg">Harga Rata-rata / kg (Rp) <span class="hint">opsional, untuk estimasi penghematan</span></label>
+                        <input type="number" id="harga_per_kg" name="harga_per_kg" step="100" min="0"
+                               value="{{angka .Bahan.HargaPerKg}}"
+                               placeholder="Kosongkan untuk pakai rata-rata kategori">
                     </div>
                 </div>
             </section>

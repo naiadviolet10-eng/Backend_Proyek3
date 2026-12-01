@@ -227,7 +227,7 @@ func apiCatatMasak(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			removed = append(removed, map[string]any{
-				"ingredient": b.Nama, "unit": s.unit, "short": needed - before,
+				"ingredient": b.Nama, "used": before, "unit": s.unit, "short": needed - before,
 			})
 			insufficient = append(insufficient, map[string]any{
 				"ingredient": b.Nama, "needed": needed, "available": before, "unit": s.unit,

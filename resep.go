@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"html/template"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -51,12 +53,15 @@ type BarisBahan struct {
 
 type ResepView struct {
 	Resep
-	Baris    []BarisBahan
-	Total    Gizi
-	PerPorsi Gizi
-	Alergen  []string
-	MenuID   int    // 0 jika resep belum menempel ke menu
-	MenuNama string // nama menu tempat resep ini menempel
+	Baris     []BarisBahan
+	Total     Gizi
+	PerPorsi  Gizi
+	Alergen   []string
+	MenuID    int    // 0 jika resep belum menempel ke menu
+	MenuNama  string // nama menu tempat resep ini menempel
+	DetailURL string
+	Tag       string
+	ReadOnly  bool
 }
 
 // Pilihan bahan di dropdown form
@@ -97,6 +102,7 @@ func renderResep(w http.ResponseWriter, namaTemplate string, data any) {
 		return
 	}
 
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := t.ExecuteTemplate(w, namaTemplate, data); err != nil {
 		http.Error(w, "Gagal menampilkan halaman: "+err.Error(), http.StatusInternalServerError)
 	}
@@ -118,9 +124,10 @@ func petaBahan(daftar []Bahan) map[int]Bahan {
 // dengan nama tersebut sudah ada di menu.go.
 func hitungView(r Resep, bahanMap map[int]Bahan) ResepView {
 	view := ResepView{
-		Resep:   r,
-		Baris:   make([]BarisBahan, 0, len(r.Bahan)),
-		Alergen: []string{},
+		Resep:     r,
+		Baris:     make([]BarisBahan, 0, len(r.Bahan)),
+		Alergen:   []string{},
+		DetailURL: fmt.Sprintf("/resep/%d", r.ID),
 	}
 
 	for _, item := range r.Bahan {
@@ -170,6 +177,125 @@ func hitungView(r Resep, bahanMap map[int]Bahan) ResepView {
 	}
 
 	return view
+}
+
+// uraiResepAIView membentuk ResepView dari satu baris tabel resep_tersimpan
+// beserta fallback ke JSON data_resep untuk baris lama.
+func uraiResepAIView(id int64, nama, deskripsi string, porsi int, bahanRaw, langkahRaw, nutrisiRaw, dataResepRaw string) ResepView {
+	var dr map[string]any
+	_ = json.Unmarshal([]byte(dataResepRaw), &dr)
+
+	if strings.TrimSpace(nama) == "" && dr != nil {
+		nama = teksNilai(dr["nama_resep"])
+	}
+	if strings.TrimSpace(nama) == "" {
+		nama = "Resep AI"
+	}
+	if strings.TrimSpace(deskripsi) == "" && dr != nil {
+		deskripsi = teksNilai(dr["deskripsi"])
+	}
+	if porsi < 1 && dr != nil {
+		porsi = int(angka(dr["porsi"]))
+	}
+	if porsi < 1 {
+		porsi = 1
+	}
+
+	bahanList := uraiBahan(bahanRaw)
+	if len(bahanList) == 0 && dr != nil {
+		bahanList = uraiBahanDariAny(dr["bahan"])
+	}
+	baris := make([]BarisBahan, 0, len(bahanList))
+	for _, b := range bahanList {
+		baris = append(baris, BarisBahan{
+			Nama:   b.IngredientName,
+			Jumlah: b.Quantity,
+			Satuan: b.Unit,
+			Gram:   keKgEstimasi(b.Quantity, b.Unit) * 1000,
+		})
+	}
+
+	langkahList := uraiLangkah(langkahRaw)
+	if len(langkahList) == 0 && dr != nil {
+		langkahList = uraiLangkahDariAny(dr["langkah"])
+	}
+
+	var nutMap map[string]any
+	_ = json.Unmarshal([]byte(nutrisiRaw), &nutMap)
+	if len(nutMap) == 0 && dr != nil {
+		if nm, ok := dr["nutrisi"].(map[string]any); ok {
+			nutMap = nm
+		}
+	}
+
+	perPorsi := Gizi{}
+	if nutMap != nil {
+		perPorsi = Gizi{
+			Kalori:      angka(nutMap["kalori"]),
+			Protein:     angka(nutMap["protein"]),
+			Lemak:       angka(nutMap["lemak"]),
+			Karbohidrat: angka(nutMap["karbohidrat"]),
+			Serat:       angka(nutMap["serat"]),
+		}
+	}
+	total := Gizi{
+		Kalori:      perPorsi.Kalori * float64(porsi),
+		Protein:     perPorsi.Protein * float64(porsi),
+		Lemak:       perPorsi.Lemak * float64(porsi),
+		Karbohidrat: perPorsi.Karbohidrat * float64(porsi),
+		Serat:       perPorsi.Serat * float64(porsi),
+	}
+
+	tag := "Racik AI"
+	if dr != nil {
+		if t := strings.TrimSpace(teksNilai(dr["tag"])); t != "" {
+			tag = "Racik AI · " + t
+		}
+	}
+
+	return ResepView{
+		Resep: Resep{
+			ID:        int(id),
+			Nama:      nama,
+			Deskripsi: deskripsi,
+			Porsi:     porsi,
+			Langkah:   strings.Join(langkahList, "\n"),
+		},
+		Baris:     baris,
+		Total:     total,
+		PerPorsi:  perPorsi,
+		Alergen:   []string{},
+		DetailURL: fmt.Sprintf("/resep/ai-%d", id),
+		Tag:       tag,
+		ReadOnly:  true,
+	}
+}
+
+func muatSemuaResepAI(ctx context.Context) []ResepView {
+	rows, err := db.Query(ctx, `
+		SELECT id, COALESCE(nama_resep,''), COALESCE(deskripsi,''), COALESCE(porsi, 0),
+		       COALESCE(bahan::text,'[]'), COALESCE(langkah::text,'[]'),
+		       COALESCE(nutrisi::text,'{}'), COALESCE(data_resep::text,'{}')
+		FROM public.resep_tersimpan
+		ORDER BY created_at DESC
+		LIMIT 100`)
+	if err != nil {
+		log.Println("Gagal membaca resep_tersimpan AI:", err)
+		return nil
+	}
+	defer rows.Close()
+
+	var hasil []ResepView
+	for rows.Next() {
+		var id int64
+		var porsi int
+		var nama, desk, bahanRaw, langkahRaw, nutrisiRaw, dataRaw string
+		if err := rows.Scan(&id, &nama, &desk, &porsi, &bahanRaw, &langkahRaw, &nutrisiRaw, &dataRaw); err != nil {
+			continue
+		}
+		hasil = append(hasil, uraiResepAIView(id, nama, desk, porsi, bahanRaw, langkahRaw, nutrisiRaw, dataRaw))
+	}
+	return hasil
 }
 
 // =====================================================
@@ -347,6 +473,16 @@ func aksiResepPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if len(bagian) == 1 && strings.HasPrefix(bagian[0], "ai-") {
+		aiID, err := strconv.ParseInt(strings.TrimPrefix(bagian[0], "ai-"), 10, 64)
+		if err != nil || aiID < 1 {
+			http.NotFound(w, r)
+			return
+		}
+		detailResepAI(w, r, aiID)
+		return
+	}
+
 	id, err := strconv.Atoi(bagian[0])
 	if err != nil || id < 1 || len(bagian) > 2 {
 		http.NotFound(w, r)
@@ -391,6 +527,24 @@ func detailResep(w http.ResponseWriter, r *http.Request, id int) {
 		v.MenuID = t.MenuID
 		v.MenuNama = t.MenuNama
 	}
+	renderResep(w, "detail_resep.html", v)
+}
+
+func detailResepAI(w http.ResponseWriter, r *http.Request, id int64) {
+	var porsi int
+	var nama, desk, bahanRaw, langkahRaw, nutrisiRaw, dataRaw string
+	err := db.QueryRow(r.Context(), `
+		SELECT COALESCE(nama_resep,''), COALESCE(deskripsi,''), COALESCE(porsi, 0),
+		       COALESCE(bahan::text,'[]'), COALESCE(langkah::text,'[]'),
+		       COALESCE(nutrisi::text,'{}'), COALESCE(data_resep::text,'{}')
+		FROM public.resep_tersimpan
+		WHERE id = $1`, id).
+		Scan(&nama, &desk, &porsi, &bahanRaw, &langkahRaw, &nutrisiRaw, &dataRaw)
+	if err != nil {
+		http.Error(w, "Resep AI tidak ditemukan.", http.StatusNotFound)
+		return
+	}
+	v := uraiResepAIView(id, nama, desk, porsi, bahanRaw, langkahRaw, nutrisiRaw, dataRaw)
 	renderResep(w, "detail_resep.html", v)
 }
 

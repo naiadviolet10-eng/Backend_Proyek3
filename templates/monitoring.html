@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Monitoring - Dapur Cerdas</title>
-    <link rel="stylesheet" href="/static/css/monitoring.css?v=11">
+    <link rel="stylesheet" href="/static/css/monitoring.css?v=16">
 </head>
 
 <body>
@@ -18,12 +18,17 @@
         </div>
 
         <div class="admin-info">
-            <div class="admin-avatar">A</div>
+            <div class="admin-avatar">
+                {{if .AdminAdaFoto}}<img src="/profil/foto?v={{.AdminFotoVer}}" alt="Foto {{.AdminNama}}">{{else}}{{.AdminInisial}}{{end}}
+            </div>
             <div class="admin-text">
-                <strong>Admin</strong>
+                <strong>{{.AdminNama}}</strong>
                 <small>Administrator</small>
             </div>
-            <a href="/dashboard" class="back-button">← Dashboard</a>
+            <a href="/dashboard" class="back-button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                <span>Dashboard</span>
+            </a>
         </div>
     </header>
 
@@ -78,8 +83,8 @@
             </div>
 
             <div class="search-box">
-                <input type="text" placeholder="Cari nama pengguna...">
-                <button>🔍</button>
+                <input type="text" id="cariUser" placeholder="Cari nama atau email pengguna...">
+                <button type="button" id="btnCariUser">🔍</button>
             </div>
         </div>
 
@@ -88,7 +93,7 @@
                 <thead>
                     <tr>
                         <th>Pengguna</th>
-                        <th>Usia</th>
+                        <th>Profil / Usia</th>
                         <th>Kalori</th>
                         <th>Protein</th>
                         <th>Status Gizi</th>
@@ -96,9 +101,9 @@
                     </tr>
                 </thead>
 
-                <tbody>
+                <tbody id="tabelUserBody">
                     {{range .Users}}
-                    <tr>
+                    <tr class="user-row" data-search="{{.Nama}} {{.Email}} {{.UsiaLabel}} {{.StatusGizi}}">
                         <td>
                             <div class="user-cell">
                                 <div class="user-avatar">{{.Initial}}</div>
@@ -109,21 +114,38 @@
                             </div>
                         </td>
 
-                        <td>{{.Usia}} tahun</td>
+                        <td>{{.UsiaLabel}}</td>
                         <td>{{.Kalori}} kkal</td>
                         <td>{{.Protein}} g</td>
 
                         <td>
-                            <span class="status normal">{{.StatusGizi}}</span>
+                            <span class="status {{.StatusClass}}">{{.StatusGizi}}</span>
                         </td>
 
                         <td>
-                            <button class="detail-btn" onclick="showDetail('{{.Nama}}')">
+                            <button type="button" class="detail-btn"
+                                data-nama="{{.Nama}}"
+                                data-usia="{{.UsiaLabel}}"
+                                data-status="{{.StatusGizi}}"
+                                data-kalori="{{.Kalori}}"
+                                data-protein="{{.Protein}}"
+                                data-karbo="{{.Karbohidrat}}"
+                                data-lemak="{{.Lemak}}"
+                                data-kesimpulan="{{.Kesimpulan}}"
+                                data-rekomendasi="{{.Rekomendasi}}"
+                                onclick="showDetail(this)">
                                 Lihat Analisis
                             </button>
                         </td>
                     </tr>
+                    {{else}}
+                    <tr>
+                        <td colspan="6" class="empty-table">Belum ada data pengguna terdaftar.</td>
+                    </tr>
                     {{end}}
+                    <tr id="kosongCariRow" hidden>
+                        <td colspan="6" class="empty-table">Pengguna yang dicari tidak ditemukan.</td>
+                    </tr>
                 </tbody>
             </table>
         </div>
@@ -164,7 +186,7 @@
                 </div>
 
                 <div class="progress">
-                    <div class="progress-bar"></div>
+                    <div class="progress-bar" id="efisiensiBar" data-width="{{.EfisiensiBar}}"></div>
                 </div>
             </div>
         </div>
@@ -175,7 +197,6 @@
                     <h2>Estimasi Penghematan</h2>
                     <p>Estimasi penghematan dari pemanfaatan bahan.</p>
                 </div>
-                <div class="card-icon">💰</div>
             </div>
 
             <div class="saving-value">
@@ -210,7 +231,7 @@
 
             <div>
                 <h2 id="modalNama">Analisis Gizi</h2>
-                <p>Detail analisis gizi pengguna</p>
+                <p id="modalSub">Detail analisis gizi pengguna</p>
             </div>
         </div>
 
@@ -254,10 +275,27 @@
 </div>
 
 <script>
-function showDetail(nama) {
+function showDetail(btn) {
+    const nama = btn.dataset.nama || "Pengguna";
+    const usia = btn.dataset.usia || "-";
+    const status = btn.dataset.status || "-";
+    const kalori = btn.dataset.kalori || "0";
+    const protein = btn.dataset.protein || "0";
+    const karbo = btn.dataset.karbo || "0";
+    const lemak = btn.dataset.lemak || "0";
+    const kesimpulan = btn.dataset.kesimpulan || "Belum ada kesimpulan analisis.";
+    const rekomendasi = btn.dataset.rekomendasi || "Belum ada rekomendasi.";
+
     document.getElementById("detailModal").classList.add("show");
     document.getElementById("modalNama").innerText = "Analisis Gizi " + nama;
+    document.getElementById("modalSub").innerText = usia + " · Status: " + status;
     document.getElementById("modalAvatar").innerText = nama.charAt(0).toUpperCase();
+    document.getElementById("modalKalori").innerText = kalori + " kkal";
+    document.getElementById("modalProtein").innerText = protein + " g";
+    document.getElementById("modalKarbo").innerText = karbo + " g";
+    document.getElementById("modalLemak").innerText = lemak + " g";
+    document.getElementById("modalKesimpulan").innerText = kesimpulan;
+    document.getElementById("modalRekomendasi").innerText = rekomendasi;
 }
 
 function closeDetail() {
@@ -266,11 +304,40 @@ function closeDetail() {
 
 window.onclick = function(event) {
     const modal = document.getElementById("detailModal");
-
     if (event.target === modal) {
         closeDetail();
     }
 };
+
+function saringPengguna() {
+    const input = document.getElementById("cariUser");
+    const q = (input.value || "").toLowerCase().trim();
+    const rows = document.querySelectorAll("#tabelUserBody .user-row");
+    const kosongRow = document.getElementById("kosongCariRow");
+    let tampil = 0;
+
+    rows.forEach(function (row) {
+        const teks = (row.dataset.search || "").toLowerCase();
+        const cocok = q === "" || teks.includes(q);
+        row.style.display = cocok ? "" : "none";
+        if (cocok) tampil++;
+    });
+
+    if (kosongRow) {
+        kosongRow.hidden = !(rows.length > 0 && tampil === 0);
+    }
+}
+
+document.getElementById("cariUser").addEventListener("input", saringPengguna);
+document.getElementById("btnCariUser").addEventListener("click", saringPengguna);
+
+const efisiensiBar = document.getElementById("efisiensiBar");
+if (efisiensiBar) {
+    const nilai = parseFloat(efisiensiBar.dataset.width || "0");
+    if (!Number.isNaN(nilai)) {
+        efisiensiBar.style.width = Math.max(0, Math.min(100, nilai)) + "%";
+    }
+}
 </script>
 
 </body>

@@ -8,8 +8,8 @@
 
 body {
     font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background: #f6faf7;
-    color: #142a20;
+    background: #f4fbf6;
+    color: #0f291a;
 }
 
 /* =========================
@@ -33,9 +33,9 @@ body {
     align-items: center;
     padding: 64px;
     background:
-        radial-gradient(650px 350px at 90% 10%, rgba(245, 158, 11, 0.20), transparent 70%),
-        radial-gradient(500px 300px at 10% 90%, rgba(84, 165, 130, 0.28), transparent 70%),
-        linear-gradient(145deg, #0e271d 0%, #184331 50%, #205640 100%);
+        radial-gradient(620px 340px at 90% 90%, rgba(34, 197, 94, 0.26), transparent 70%),
+        radial-gradient(500px 300px at 10% 10%, rgba(5, 46, 22, 0.35), transparent 70%),
+        linear-gradient(145deg, #14532d 0%, #166534 55%, #15803d 100%);
     color: white;
 }
 
@@ -52,9 +52,9 @@ body {
     padding: 6px 14px;
     margin-bottom: 22px;
     border-radius: 20px;
-    background: rgba(245, 158, 11, 0.16);
-    color: #fef08a;
-    border: 1px solid rgba(245, 158, 11, 0.35);
+    background: rgba(255, 255, 255, 0.14);
+    color: #bbf7d0;
+    border: 1px solid rgba(187, 247, 208, 0.3);
     font-size: 12px;
     font-weight: 700;
     letter-spacing: 0.5px;
@@ -115,7 +115,7 @@ body {
     height: 360px;
     right: -110px;
     bottom: -100px;
-    border: 1px solid rgba(254, 240, 138, 0.12);
+    border: 1px solid rgba(187, 247, 208, 0.18);
 }
 
 .circle-2 {
@@ -134,7 +134,7 @@ body {
     align-items: center;
     justify-content: center;
     padding: 40px 32px;
-    background: #fbfdfc;
+    background: #f9fefb;
 }
 
 .login-card {
@@ -143,8 +143,8 @@ body {
     background: white;
     padding: 36px 34px;
     border-radius: 20px;
-    border: 1px solid #dbe7e0;
-    box-shadow: 0 10px 30px -4px rgba(16, 45, 33, 0.08);
+    border: 1px solid #d4eadc;
+    box-shadow: 0 10px 30px -4px rgba(20, 83, 45, 0.08);
 }
 
 .logo {
@@ -158,7 +158,7 @@ body {
     text-align: center;
     font-size: 28px;
     font-weight: 800;
-    color: #102d21;
+    color: #14532d;
     letter-spacing: -0.4px;
 }
 
@@ -166,7 +166,7 @@ body {
     text-align: center;
     margin: 8px 0 28px;
     font-size: 14px;
-    color: #445f52;
+    color: #43604e;
 }
 
 /* =========================
@@ -182,35 +182,35 @@ body {
     margin-bottom: 8px;
     font-size: 13px;
     font-weight: 700;
-    color: #184331;
+    color: #166534;
 }
 
 .form-group input {
     width: 100%;
     padding: 13px 16px;
-    border: 1px solid #dbe7e0;
+    border: 1px solid #d4eadc;
     border-radius: 12px;
-    background: #fbfdfc;
+    background: #f9fefb;
     font-size: 14px;
     font-family: inherit;
-    color: #142a20;
+    color: #0f291a;
     transition: all 0.2s ease;
 }
 
 .form-group input::placeholder {
-    color: #738e82;
+    color: #6a8575;
 }
 
 .form-group input:focus {
     outline: none;
     background: white;
-    border-color: #2a6e52;
-    box-shadow: 0 0 0 4px rgba(42, 110, 82, 0.15);
+    border-color: #16a34a;
+    box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.15);
 }
 
 .form-group input:-webkit-autofill {
     -webkit-box-shadow: 0 0 0 100px white inset;
-    -webkit-text-fill-color: #142a20;
+    -webkit-text-fill-color: #0f291a;
 }
 
 /* =========================
@@ -239,14 +239,14 @@ body {
     border: none;
     border-radius: 8px;
     background: transparent;
-    color: #738e82;
+    color: #6a8575;
     cursor: pointer;
     transition: 0.15s;
 }
 
 .toggle-password:hover {
-    background: #daf2e5;
-    color: #205640;
+    background: #dcfce7;
+    color: #15803d;
 }
 
 .toggle-password svg {
@@ -276,19 +276,19 @@ body {
     padding: 14px;
     border: none;
     border-radius: 12px;
-    background: linear-gradient(135deg, #205640, #184331);
+    background: linear-gradient(135deg, #16a34a, #15803d);
     color: white;
     font-size: 15px;
     font-weight: 700;
     font-family: inherit;
     cursor: pointer;
-    box-shadow: 0 4px 14px rgba(24, 67, 49, 0.28);
+    box-shadow: 0 4px 14px rgba(22, 101, 52, 0.28);
     transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .btn-login:hover {
-    background: linear-gradient(135deg, #184331, #102d21);
-    box-shadow: 0 6px 18px rgba(24, 67, 49, 0.38);
+    background: linear-gradient(135deg, #15803d, #166534);
+    box-shadow: 0 6px 18px rgba(22, 101, 52, 0.38);
     transform: translateY(-1px);
 }
 
@@ -312,7 +312,7 @@ body {
     margin-top: 28px;
     text-align: center;
     font-size: 12px;
-    color: #738e82;
+    color: #6a8575;
 }
 
 /* =========================

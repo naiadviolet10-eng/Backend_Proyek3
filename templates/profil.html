@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Profil Saya - Dapur Cerdas</title>
-    <link rel="stylesheet" href="/static/css/dashboard.css?v=11">
-    <link rel="stylesheet" href="/static/css/profil.css?v=11">
+    <link rel="stylesheet" href="/static/css/dashboard.css?v=17">
+    <link rel="stylesheet" href="/static/css/profil.css?v=16">
 </head>
 <body>
 
@@ -15,23 +15,45 @@
             <img src="/static/img/logo_dapur_cerdas.png" alt="Logo Dapur Cerdas">
             <div>
                 <h2>Dapur Cerdas</h2>
+                <span>Admin Panel</span>
             </div>
         </a>
 
-        <div class="admin-profile">
-            <div class="notification">🔔</div>
+        <nav class="top-nav" aria-label="Navigasi utama">
+            <a href="/dashboard" class="nav-pill">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                <span>Dashboard</span>
+            </a>
+            <a href="/bahan" class="nav-pill">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+                <span>Bahan Pangan</span>
+            </a>
+            <a href="/menu" class="nav-pill">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
+                <span>Menu &amp; Resep</span>
+            </a>
+            <a href="/monitoring" class="nav-pill">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                <span>Monitoring</span>
+            </a>
+        </nav>
 
+        <div class="admin-profile">
             <div class="profile-menu">
                 <button type="button" class="profile-trigger" id="profileTrigger"
                         aria-haspopup="true" aria-expanded="false">
-                    <span class="avatar">{{.Inisial}}</span>
-                    <span>{{.Username}}</span>
-                    <span class="caret">▾</span>
+                    <span class="avatar">
+                        {{if .AdaFoto}}<img src="/profil/foto?v={{.FotoVer}}" alt="Foto {{.Nama}}">{{else}}{{.Inisial}}{{end}}
+                    </span>
+                    <span>{{.Nama}}</span>
+                    <span class="caret" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                    </span>
                 </button>
 
                 <div class="dropdown" id="profileDropdown">
-                    <a href="/profil" class="dropdown-item">👤 Profil Saya</a>
-                    <a href="/logout" class="dropdown-item logout">🚪 Logout</a>
+                    <a href="/profil" class="dropdown-item">Profil Saya</a>
+                    <a href="/logout" class="dropdown-item logout">Logout</a>
                 </div>
             </div>
         </div>
@@ -40,43 +62,161 @@
     <!-- ISI HALAMAN -->
     <main class="container">
 
-        <p class="small-title">AKUN</p>
-        <h1 class="page-title">Profil Saya</h1>
+        <div class="profile-page-head">
+            <span class="akun-badge">AKUN ADMINISTRATOR</span>
+            <h1 class="page-title">Profil Saya</h1>
+            <p class="page-subtitle">Kelola informasi akun dan keamanan administrator Dapur Cerdas.</p>
+        </div>
 
-        <section class="profile-card">
+        {{if .Sukses}}
+        <div class="alert alert-sukses">{{.Sukses}}</div>
+        {{end}}
+        {{if .Error}}
+        <div class="alert alert-error">{{.Error}}</div>
+        {{end}}
 
-            <div class="profile-top">
-                <div class="avatar avatar-big">{{.Inisial}}</div>
+        <div class="profile-layout">
 
-                <div>
-                    <h2>{{.Username}}</h2>
-                    <span class="role-badge">Administrator</span>
+            <section class="profile-card">
+                <div class="profile-top">
+                    <div class="avatar avatar-big">
+                        {{if .AdaFoto}}<img src="/profil/foto?v={{.FotoVer}}" alt="Foto {{.Nama}}">{{else}}{{.Inisial}}{{end}}
+                    </div>
+
+                    <div>
+                        <h2>{{.Nama}}</h2>
+                        <p class="username-sub">@{{.Username}}</p>
+                        <span class="role-badge">{{.Peran}}</span>
+                    </div>
                 </div>
+
+                <div class="profile-info">
+                    <div class="info-row">
+                        <span>Nama Lengkap</span>
+                        <strong>{{.Nama}}</strong>
+                    </div>
+
+                    <div class="info-row">
+                        <span>Username</span>
+                        <strong>{{.Username}}</strong>
+                    </div>
+
+                    <div class="info-row">
+                        <span>Peran</span>
+                        <strong>{{.Peran}}</strong>
+                    </div>
+
+                    <div class="info-row">
+                        <span>Terdaftar Sejak</span>
+                        <strong>{{.TerdaftarSejak}}</strong>
+                    </div>
+
+                    <div class="info-row">
+                        <span>Terakhir Diperbarui</span>
+                        <strong>{{.TerakhirDiubah}}</strong>
+                    </div>
+
+                    <div class="info-row">
+                        <span>Status Sesi</span>
+                        <strong class="status-aktif">Sedang login</strong>
+                    </div>
+                </div>
+
+                <div class="profile-actions">
+                    <a href="/dashboard" class="btn-secondary">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                        <span>Kembali ke Dashboard</span>
+                    </a>
+                    <a href="/logout" class="btn-logout">Logout</a>
+                </div>
+            </section>
+
+            <div class="profile-forms">
+
+                <section class="form-panel">
+                    <div class="panel-head">
+                        <h3>Edit Informasi Profil</h3>
+                        <p>Perbarui foto profil, nama tampilan, dan username login admin.</p>
+                    </div>
+
+                    <form method="POST" action="/profil" enctype="multipart/form-data" class="profil-form">
+                        <input type="hidden" name="aksi" value="ubah_profil">
+
+                        <div class="form-field">
+                            <label for="foto">Foto Profil <small style="font-weight:500">(opsional · JPG, PNG, WEBP, GIF · maks 2 MB)</small></label>
+                            <div class="foto-upload-row">
+                                <div class="avatar-preview" id="fotoPreview">
+                                    {{if .AdaFoto}}
+                                    <img src="/profil/foto?v={{.FotoVer}}" alt="Pratinjau foto profil">
+                                    {{else}}
+                                    <span>{{.Inisial}}</span>
+                                    {{end}}
+                                </div>
+                                <div class="foto-kontrol">
+                                    <input type="file" id="foto" name="foto"
+                                           accept="image/png,image/jpeg,image/webp,image/gif">
+                                    {{if .AdaFoto}}
+                                    <label class="check-hapus">
+                                        <input type="checkbox" name="hapus_foto" value="1">
+                                        <span>Hapus foto saat ini</span>
+                                    </label>
+                                    {{end}}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="form-field">
+                            <label for="nama">Nama Lengkap</label>
+                            <input type="text" id="nama" name="nama" value="{{.Nama}}"
+                                   placeholder="Masukkan nama lengkap" maxlength="80" required>
+                        </div>
+
+                        <div class="form-field">
+                            <label for="username">Username</label>
+                            <input type="text" id="username" name="username" value="{{.Username}}"
+                                   placeholder="Contoh: admindapurcerdas" minlength="3" maxlength="40"
+                                   pattern="[a-zA-Z0-9._-]{3,40}" autocomplete="username" required>
+                            <small>3–40 karakter huruf, angka, titik (.), garis bawah (_), atau strip (-) tanpa spasi.</small>
+                        </div>
+
+                        <button type="submit" class="btn-primary">Simpan Perubahan</button>
+                    </form>
+                </section>
+
+                <section class="form-panel">
+                    <div class="panel-head">
+                        <h3>Keamanan &amp; Password</h3>
+                        <p>Gunakan password minimal 6 karakter yang kuat untuk keamanan akun.</p>
+                    </div>
+
+                    <form method="POST" action="/profil" class="profil-form">
+                        <input type="hidden" name="aksi" value="ubah_password">
+
+                        <div class="form-field">
+                            <label for="password_lama">Password Lama</label>
+                            <input type="password" id="password_lama" name="password_lama"
+                                   placeholder="Masukkan password saat ini" autocomplete="current-password" required>
+                        </div>
+
+                        <div class="form-field">
+                            <label for="password_baru">Password Baru</label>
+                            <input type="password" id="password_baru" name="password_baru"
+                                   placeholder="Minimal 6 karakter" minlength="6" autocomplete="new-password" required>
+                        </div>
+
+                        <div class="form-field">
+                            <label for="konfirmasi_password">Konfirmasi Password Baru</label>
+                            <input type="password" id="konfirmasi_password" name="konfirmasi_password"
+                                   placeholder="Ulangi password baru" minlength="6" autocomplete="new-password" required>
+                        </div>
+
+                        <button type="submit" class="btn-primary">Perbarui Password</button>
+                    </form>
+                </section>
+
             </div>
 
-            <div class="profile-info">
-                <div class="info-row">
-                    <span>Username</span>
-                    <strong>{{.Username}}</strong>
-                </div>
-
-                <div class="info-row">
-                    <span>Peran</span>
-                    <strong>Administrator</strong>
-                </div>
-
-                <div class="info-row">
-                    <span>Status</span>
-                    <strong class="status-aktif">Sedang login</strong>
-                </div>
-            </div>
-
-            <div class="profile-actions">
-                <a href="/dashboard" class="btn-secondary">← Kembali ke Dashboard</a>
-                <a href="/logout" class="btn-logout">Logout</a>
-            </div>
-
-        </section>
+        </div>
 
     </main>
 
@@ -105,6 +245,25 @@
                 trigger.setAttribute("aria-expanded", "false");
             }
         });
+
+        const inputFoto = document.getElementById("foto");
+        const previewFoto = document.getElementById("fotoPreview");
+        if (inputFoto && previewFoto) {
+            inputFoto.addEventListener("change", function () {
+                const file = inputFoto.files && inputFoto.files[0];
+                if (!file) return;
+                if (file.size > 2 * 1024 * 1024) {
+                    alert("Ukuran foto profil maksimal 2 MB.");
+                    inputFoto.value = "";
+                    return;
+                }
+                previewFoto.innerHTML = "";
+                const img = document.createElement("img");
+                img.src = URL.createObjectURL(file);
+                img.alt = "Pratinjau foto profil";
+                previewFoto.appendChild(img);
+            });
+        }
     </script>
 
 </body>

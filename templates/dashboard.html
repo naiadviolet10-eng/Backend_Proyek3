@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard - Dapur Cerdas</title>
-    <link rel="stylesheet" href="/static/css/dashboard.css?v=11">
+    <link rel="stylesheet" href="/static/css/dashboard.css?v=17">
 </head>
 <body>
 
@@ -14,25 +14,48 @@
             <img src="/static/img/logo_dapur_cerdas.png" alt="Logo Dapur Cerdas">
             <div>
                 <h2>Dapur Cerdas</h2>
+                <span>Admin Panel</span>
             </div>
         </div>
 
+        <nav class="top-nav" aria-label="Navigasi utama">
+            <a href="/dashboard" class="nav-pill aktif">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+                <span>Dashboard</span>
+            </a>
+            <a href="/bahan" class="nav-pill">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+                <span>Bahan Pangan</span>
+            </a>
+            <a href="/menu" class="nav-pill">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
+                <span>Menu &amp; Resep</span>
+            </a>
+            <a href="/monitoring" class="nav-pill">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                <span>Monitoring</span>
+            </a>
+        </nav>
+
         <div class="admin-profile">
+            <div class="profile-menu">
+                <button type="button" class="profile-trigger" id="profileTrigger"
+                        aria-haspopup="true" aria-expanded="false">
+                    <span class="avatar">
+                        {{if .AdminAdaFoto}}<img src="/profil/foto?v={{.AdminFotoVer}}" alt="Foto {{.AdminNama}}">{{else}}{{.AdminInisial}}{{end}}
+                    </span>
+                    <span>{{.AdminNama}}</span>
+                    <span class="caret" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                    </span>
+                </button>
 
-    <div class="profile-menu">
-        <button type="button" class="profile-trigger" id="profileTrigger"
-                aria-haspopup="true" aria-expanded="false">
-            <span class="avatar">A</span>
-            <span>Admin</span>
-            <span class="caret">▾</span>
-        </button>
-
-        <div class="dropdown" id="profileDropdown">
-            <a href="/profil" class="dropdown-item">👤 Profil Saya</a>
-            <a href="/logout" class="dropdown-item logout">🚪 Logout</a>
+                <div class="dropdown" id="profileDropdown">
+                    <a href="/profil" class="dropdown-item">Profil Saya</a>
+                    <a href="/logout" class="dropdown-item logout">Logout</a>
+                </div>
+            </div>
         </div>
-    </div>
-</div>
     </header>
 
     <!-- MAIN CONTENT -->
@@ -61,75 +84,95 @@
             </div>
         </section>
 
-        <!-- QUICK ACTION -->
+        <!-- OPSI 1: DAMPAK & MONITORING RINGKAS -->
         <section class="section">
-            <div class="section-title">
-                <h2>Apa yang ingin kamu kelola?</h2>
-
-                <p>
-                    Akses cepat ke pengelolaan data Dapur Cerdas.
-                </p>
+            <div class="section-head-row">
+                <div class="section-title">
+                    <h2>Dampak &amp; Penghematan Sistem</h2>
+                    <p>Ringkasan aktivitas pengguna, efisiensi bahan pangan, dan food waste 30 hari terakhir.</p>
+                </div>
+                <a href="/monitoring" class="section-link-pill">Detail Monitoring</a>
             </div>
 
-            <div class="action-grid">
-
-                <!-- BAHAN PANGAN -->
-                <a href="/bahan" class="action-card green">
-                    <div class="icon">
-                        🌿
+            <div class="insight-grid">
+                <a href="/monitoring" class="insight-card">
+                    <div class="insight-top">
+                        <span class="insight-label">Pengguna Terdaftar</span>
+                        <span class="insight-badge">Aktif</span>
                     </div>
-
-                    <div class="action-content">
-                        <h3>Bahan Pangan</h3>
-
-                        <p>
-                            Kelola data bahan pangan dan informasi gizi.
-                        </p>
-
-                        <span class="action-link">
-                            Kelola Bahan Pangan
-                        </span>
-                    </div>
+                    <strong class="insight-value">{{.TotalPengguna}}</strong>
+                    <p class="insight-sub">Pengguna terdaftar di aplikasi Dapur Cerdas</p>
                 </a>
 
-                <!-- MENU -->
-                <a href="/menu" class="action-card orange">
-                    <div class="icon">
-                        🍽️
+                <a href="/monitoring" class="insight-card">
+                    <div class="insight-top">
+                        <span class="insight-label">Efisiensi Bahan Pangan</span>
+                        <span class="insight-badge">30 Hari</span>
                     </div>
-
-                    <div class="action-content">
-                        <h3>Menu & Resep</h3>
-
-                        <p>
-                            Kelola menu untuk umum, ibu hamil, ibu menyusui, dan balita.
-                        </p>
-
-                        <span class="action-link">
-                            Kelola Menu & Resep
-                        </span>
+                    <strong class="insight-value">{{.EfisiensiBahan}}%</strong>
+                    <div class="mini-progress">
+                        <div class="mini-progress-bar" id="dashEfisiensiBar" data-width="{{.EfisiensiBar}}"></div>
                     </div>
+                    <p class="insight-sub">{{.BahanDigunakan}} kg digunakan · {{.BahanTerbuang}} kg terbuang</p>
                 </a>
 
-                <!-- MONITORING -->
-                <a href="/monitoring" class="action-card blue">
-                    <div class="icon">
-                        📊
+                <a href="/monitoring" class="insight-card insight-highlight">
+                    <div class="insight-top">
+                        <span class="insight-label">Estimasi Penghematan</span>
+                        <span class="insight-badge">30 Hari</span>
                     </div>
+                    <strong class="insight-value">Rp {{.TotalPenghematan}}</strong>
+                    <p class="insight-sub">Dari {{.BahanDimanfaatkan}} kg bahan yang dimanfaatkan</p>
+                </a>
+            </div>
+        </section>
 
-                    <div class="action-content">
-                        <h3>Monitoring</h3>
+        <!-- OPSI 2: SEBARAN MENU PER SASARAN -->
+        <section class="section">
+            <div class="section-head-row">
+                <div class="section-title">
+                    <h2>Sebaran Menu per Sasaran</h2>
+                    <p>Pilih kelompok target untuk melihat atau melengkapi daftar menunya.</p>
+                </div>
+                <a href="/menu/tambah" class="section-link-pill">+ Tambah Menu</a>
+            </div>
 
-                        <p>
-                            Pantau statistik dan perkembangan sistem.
-                        </p>
-
-                        <span class="action-link">
-                            Kelola Monitoring
-                        </span>
+            <div class="target-grid">
+                <a href="/menu?kelompok=Umum" class="target-card target-umum">
+                    <div class="target-head">
+                        <span class="target-tag">Umum</span>
+                        <svg class="target-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
                     </div>
+                    <strong>{{.MenuUmum}} Menu</strong>
+                    <small>Keluarga &amp; gizi seimbang harian</small>
                 </a>
 
+                <a href="/menu?kelompok=Ibu%20Hamil" class="target-card target-hamil">
+                    <div class="target-head">
+                        <span class="target-tag">Ibu Hamil</span>
+                        <svg class="target-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+                    </div>
+                    <strong>{{.MenuIbuHamil}} Menu</strong>
+                    <small>1000 HPK · Dukungan gizi kehamilan</small>
+                </a>
+
+                <a href="/menu?kelompok=Ibu%20Menyusui" class="target-card target-menyusui">
+                    <div class="target-head">
+                        <span class="target-tag">Ibu Menyusui</span>
+                        <svg class="target-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+                    </div>
+                    <strong>{{.MenuIbuMenyusui}} Menu</strong>
+                    <small>1000 HPK · Nutrisi ASI &amp; pemulihan</small>
+                </a>
+
+                <a href="/menu?kelompok=Balita" class="target-card target-balita">
+                    <div class="target-head">
+                        <span class="target-tag">Balita</span>
+                        <svg class="target-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+                    </div>
+                    <strong>{{.MenuBalita}} Menu</strong>
+                    <small>1000 HPK · MPASI &amp; tumbuh kembang</small>
+                </a>
             </div>
         </section>
 
@@ -146,8 +189,8 @@
             <div class="summary-grid">
 
                 <div class="summary-card">
-                    <div class="summary-icon green-icon">
-                        🌿
+                    <div class="summary-icon green-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
                     </div>
 
                     <div>
@@ -157,8 +200,8 @@
                 </div>
 
                 <div class="summary-card">
-                    <div class="summary-icon yellow-icon">
-                        🍲
+                    <div class="summary-icon yellow-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
                     </div>
 
                     <div>
@@ -168,8 +211,8 @@
                 </div>
 
                 <div class="summary-card">
-                    <div class="summary-icon orange-icon">
-                        🍽️
+                    <div class="summary-icon orange-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
                     </div>
 
                     <div>
@@ -179,8 +222,8 @@
                 </div>
 
                 <div class="summary-card warning">
-                    <div class="summary-icon red-icon">
-                        ⚠️
+                    <div class="summary-icon red-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                     </div>
 
                     <div>
@@ -207,8 +250,8 @@
                         </p>
                     </div>
 
-                    <span class="panel-icon">
-                        🕐
+                    <span class="panel-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                     </span>
                 </div>
 
@@ -242,28 +285,28 @@
                         </p>
                     </div>
 
-                    <span class="panel-icon">
-                        ⚠️
+                    <span class="panel-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                     </span>
-                </div>
-
-                                <div class="moderation-item">
-                    <div>
-                        <strong>Menu belum punya bahan</strong>
-                        <span>Tambahkan bahan lewat tombol Edit</span>
-                    </div>
-                    <b>{{.MenuTanpaBahan}}</b>
                 </div>
 
                 <div class="moderation-item">
                     <div>
-                        <strong>Menu belum punya resep</strong>
-                        <span>Menunggu resep dari AI</span>
+                        <strong>Menu belum ada info gizi</strong>
+                        <span>Lengkapi nilai gizi per porsi lewat tombol Edit</span>
                     </div>
-                    <b>{{.MenuTanpaResep}}</b>
+                    <b>{{.MenuTanpaGizi}}</b>
                 </div>
 
-                <a href="/menu" class="view-button">Lihat Menu & Resep →</a>
+                <div class="moderation-item">
+                    <div>
+                        <strong>Menu belum punya gambar</strong>
+                        <span>Unggah foto menu lewat tombol Edit</span>
+                    </div>
+                    <b>{{.MenuTanpaGambar}}</b>
+                </div>
+
+                <a href="/menu" class="view-button">Kelola Menu &amp; Resep</a>
 
             </div>
 
@@ -281,19 +324,28 @@
     <!-- REALTIME CLOCK -->
     <script>
         function updateClock() {
-            const now = new Date();
-
-            const jam = String(now.getHours()).padStart(2, "0");
-            const menit = String(now.getMinutes()).padStart(2, "0");
-            const detik = String(now.getSeconds()).padStart(2, "0");
-
+            const parts = new Intl.DateTimeFormat("id-ID", {
+                timeZone: "Asia/Jakarta",
+                hour: "2-digit",
+                minute: "2-digit",
+                second: "2-digit",
+                hour12: false
+            }).formatToParts(new Date());
+            const get = (t) => (parts.find((p) => p.type === t) || { value: "00" }).value;
             document.getElementById("waktu").textContent =
-                jam + ":" + menit + ":" + detik + " WIB";
+                get("hour") + ":" + get("minute") + ":" + get("second") + " WIB";
         }
 
         updateClock();
 
         setInterval(updateClock, 1000);
+        const dashBar = document.getElementById("dashEfisiensiBar");
+        if (dashBar) {
+            const nilai = parseFloat(dashBar.dataset.width || "0");
+            if (!Number.isNaN(nilai)) {
+                dashBar.style.width = Math.max(0, Math.min(100, nilai)) + "%";
+            }
+        }
     </script>
 
     <script>

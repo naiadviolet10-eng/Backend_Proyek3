@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{.Nama}} - Detail Menu - Dapur Cerdas</title>
+    <link rel="stylesheet" href="/static/css/menu.css?v=19">
+    <link rel="stylesheet" href="/static/css/resep.css?v=19">
+</head>
+<body>
+
+    <header class="header">
+        <div class="header-left">
+            <img src="/static/img/logo_dapur_cerdas.png" alt="Logo Dapur Cerdas">
+            <div>
+                <h1>{{.Nama}}</h1>
+                <p>Detail menu dan kandungan gizi per porsi</p>
+            </div>
+        </div>
+        <a href="/menu" class="back-button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+            <span>Daftar Menu</span>
+        </a>
+    </header>
+
+    <main class="container narrow">
+
+        <section class="form-card">
+            <div class="detail-hero">
+                <div class="detail-foto">
+                    {{if .GambarContentType}}
+                    <img src="/menu/{{.ID}}/gambar" alt="{{.Nama}}">
+                    {{else}}
+                    <div class="menu-thumb-empty" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
+                    </div>
+                    {{end}}
+                </div>
+
+                <div class="detail-meta">
+                    <span class="tag-kelompok {{if eq .Kelompok "Umum"}}tag-umum{{else if eq .Kelompok "Ibu Hamil"}}tag-hamil{{else if eq .Kelompok "Ibu Menyusui"}}tag-menyusui{{else}}tag-balita{{end}}">{{.Kelompok}}</span>
+                    {{if .SasaranDetail}}
+                    <span class="pill-porsi">{{.SasaranDetail}}</span>
+                    {{end}}
+                    <h2>{{.Nama}}</h2>
+                    <p>{{if .Deskripsi}}{{.Deskripsi}}{{else}}Menu sehat bergizi seimbang untuk keluarga.{{end}}</p>
+                    <div class="menu-meta-pills">
+                        <span class="pill-kalori">{{angka .PerPorsi.Kalori}} kkal / porsi</span>
+                        <span class="pill-porsi">{{.Porsi}} porsi</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="form-card">
+            <h3>Kandungan Gizi per Porsi</h3>
+            <div class="gizi-grid">
+                <div class="gizi-item"><span>{{angka .PerPorsi.Kalori}}</span><small>Kalori (kkal)</small></div>
+                <div class="gizi-item"><span>{{angka .PerPorsi.Protein}}</span><small>Protein (g)</small></div>
+                <div class="gizi-item"><span>{{angka .PerPorsi.Lemak}}</span><small>Lemak (g)</small></div>
+                <div class="gizi-item"><span>{{angka .PerPorsi.Karbohidrat}}</span><small>Karbohidrat (g)</small></div>
+                <div class="gizi-item"><span>{{angka .PerPorsi.ZatBesi}}</span><small>Zat Besi (mg)</small></div>
+                <div class="gizi-item"><span>{{angka .PerPorsi.Seng}}</span><small>Seng (mg)</small></div>
+                <div class="gizi-item"><span>{{angka .PerPorsi.VitaminA}}</span><small>Vitamin A (mcg)</small></div>
+                <div class="gizi-item"><span>{{angka .PerPorsi.VitaminC}}</span><small>Vitamin C (mg)</small></div>
+            </div>
+        </section>
+
+        {{if .Resep}}
+        <section class="form-card">
+            <h3>Resep Terkait</h3>
+            <div class="resep-ai" style="margin-top:0;padding-top:0;border-top:none;">
+                {{range .Resep}}<a href="/resep/{{.ID}}" class="resep-chip">{{.Nama}}</a>{{end}}
+            </div>
+        </section>
+        {{end}}
+
+        <div class="form-actions">
+            <a href="/menu/{{.ID}}/edit" class="btn-simpan">Edit Menu</a>
+            <form action="/menu/{{.ID}}/hapus" method="POST" class="form-hapus"
+                  onsubmit="return confirm('Yakin ingin menghapus menu ini?')">
+                <button type="submit" class="btn-hapus" style="padding:12px 20px;font-size:14px;">Hapus Menu</button>
+            </form>
+        </div>
+
+    </main>
+
+    <footer>
+        © 2026 Dapur Cerdas — Copyright
+    </footer>
+
+</body>
+</html>

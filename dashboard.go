@@ -32,14 +32,26 @@ func dashboardPage(w http.ResponseWriter, r *http.Request) {
 		time.December:  "Desember",
 	}
 
+	sess, _ := store.Get(r, "session")
+	adminUser, _ := sess.Values["username"].(string)
+	info := ambilInfoAdmin(r.Context(), adminUser)
+
 	data := struct {
-		Tanggal string
-		Waktu   string
+		AdminNama    string
+		AdminInisial string
+		AdminAdaFoto bool
+		AdminFotoVer int64
+		Tanggal      string
+		Waktu        string
 		Ringkasan
 	}{
-		Tanggal:   fmt.Sprintf("%02d %s %d", now.Day(), bulanIndonesia[now.Month()], now.Year()),
-		Waktu:     now.Format("15:04:05"),
-		Ringkasan: dbRingkasan(r.Context()),
+		AdminNama:    info.Nama,
+		AdminInisial: info.Inisial,
+		AdminAdaFoto: info.AdaFoto,
+		AdminFotoVer: info.FotoVer,
+		Tanggal:      fmt.Sprintf("%02d %s %d", now.Day(), bulanIndonesia[now.Month()], now.Year()),
+		Waktu:        now.Format("15:04:05"),
+		Ringkasan:    dbRingkasan(r.Context()),
 	}
 
 	tmpl, err := template.ParseFiles("templates/dashboard.html")
@@ -48,6 +60,7 @@ func dashboardPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := tmpl.Execute(w, data); err != nil {
 		http.Error(w, "Gagal menampilkan halaman dashboard: "+err.Error(), http.StatusInternalServerError)
 	}

@@ -8,18 +8,22 @@
 
 body {
     font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background: #f6faf7;
-    color: #142a20;
+    background: #f4fbf6;
+    color: #0f291a;
 }
 
 .header {
-    background: white;
-    padding: 20px 50px;
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(10px);
+    padding: 16px 50px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    border-bottom: 3px solid #2a6e52;
-    box-shadow: 0 2px 10px rgba(16, 45, 33, 0.03);
+    border-bottom: 1px solid #d4eadc;
+    box-shadow: 0 1px 12px rgba(20, 83, 45, 0.04);
 }
 
 .header-left {
@@ -37,30 +41,45 @@ body {
 .header-left h1 {
     font-size: 22px;
     font-weight: 800;
-    color: #184331;
+    color: #166534;
     letter-spacing: -0.3px;
 }
 
 .header-left p {
     margin-top: 4px;
     font-size: 13px;
-    color: #445f52;
+    color: #43604e;
 }
 
 .back-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
     text-decoration: none;
-    color: #205640;
-    font-size: 14px;
+    color: #15803d;
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    padding: 9px 18px;
+    border-radius: 10px;
+    font-size: 13px;
     font-weight: 700;
-    padding: 8px 16px;
-    border-radius: 20px;
-    background: #daf2e5;
-    transition: all 0.2s;
+    white-space: nowrap;
+    box-shadow: 0 1px 2px rgba(20, 83, 45, 0.05);
+    transition: all 0.18s ease;
+}
+
+.back-button svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
 }
 
 .back-button:hover {
-    background: #b1dfc9;
-    color: #102d21;
+    background: #15803d;
+    border-color: #15803d;
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(21, 128, 61, 0.22);
+    transform: translateY(-1px);
 }
 
 .container {
@@ -73,17 +92,17 @@ body {
 
 .form-card {
     background: white;
-    border: 1px solid #dbe7e0;
+    border: 1px solid #d4eadc;
     border-radius: 18px;
     padding: 30px 34px;
     margin-bottom: 22px;
-    box-shadow: 0 4px 18px rgba(16, 45, 33, 0.04);
+    box-shadow: 0 4px 18px rgba(20, 83, 45, 0.04);
 }
 
 .form-card h3 {
     font-size: 18px;
     font-weight: 800;
-    color: #184331;
+    color: #166534;
     margin-bottom: 20px;
     letter-spacing: -0.3px;
 }
@@ -91,7 +110,7 @@ body {
 .form-card .hint {
     font-size: 12px;
     font-weight: normal;
-    color: #738e82;
+    color: #6a8575;
     margin-left: 6px;
 }
 
@@ -122,19 +141,19 @@ body {
 .field label {
     font-size: 13px;
     font-weight: 700;
-    color: #184331;
+    color: #166534;
 }
 
 .field input[type="text"],
 .field input[type="number"],
 .field select {
     padding: 12px 14px;
-    border: 1px solid #dbe7e0;
+    border: 1px solid #d4eadc;
     border-radius: 10px;
     font-size: 14px;
     font-family: inherit;
-    color: #142a20;
-    background: #fbfdfc;
+    color: #0f291a;
+    background: #f9fefb;
     transition: all 0.2s;
 }
 
@@ -142,8 +161,8 @@ body {
 .field select:focus {
     outline: none;
     background: white;
-    border-color: #2a6e52;
-    box-shadow: 0 0 0 3px rgba(42, 110, 82, 0.15);
+    border-color: #16a34a;
+    box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.15);
 }
 
 /* ===== Unggah foto ===== */
@@ -162,9 +181,9 @@ body {
     align-items: center;
     justify-content: center;
     overflow: hidden;
-    border: 2px dashed #b1dfc9;
+    border: 2px dashed #bbf7d0;
     border-radius: 16px;
-    background: #f2faf5;
+    background: #f0fdf4;
     font-size: 40px;
 }
 
@@ -183,7 +202,7 @@ body {
 .upload-kontrol input[type="file"] {
     font-size: 13px;
     font-family: inherit;
-    color: #445f52;
+    color: #43604e;
 }
 
 .upload-kontrol input[type="file"]::file-selector-button {
@@ -191,8 +210,8 @@ body {
     padding: 9px 18px;
     border: none;
     border-radius: 10px;
-    background: #daf2e5;
-    color: #205640;
+    background: #dcfce7;
+    color: #15803d;
     font-weight: 700;
     font-family: inherit;
     cursor: pointer;
@@ -200,7 +219,7 @@ body {
 }
 
 .upload-kontrol input[type="file"]::file-selector-button:hover {
-    background: #b1dfc9;
+    background: #bbf7d0;
 }
 
 .check-hapus {
@@ -222,7 +241,7 @@ body {
 }
 
 .btn-simpan {
-    background: linear-gradient(135deg, #205640, #184331);
+    background: linear-gradient(135deg, #16a34a, #15803d);
     color: white;
     border: none;
     padding: 13px 28px;
@@ -230,18 +249,18 @@ body {
     font-size: 14px;
     font-weight: 700;
     cursor: pointer;
-    box-shadow: 0 4px 14px rgba(24, 67, 49, 0.25);
+    box-shadow: 0 4px 14px rgba(22, 101, 52, 0.25);
     transition: all 0.2s;
 }
 
 .btn-simpan:hover {
-    background: linear-gradient(135deg, #184331, #102d21);
-    box-shadow: 0 6px 18px rgba(24, 67, 49, 0.35);
+    background: linear-gradient(135deg, #15803d, #166534);
+    box-shadow: 0 6px 18px rgba(22, 101, 52, 0.35);
 }
 
 .btn-batal {
-    background: #edf4f0;
-    color: #445f52;
+    background: #e7f5ec;
+    color: #43604e;
     text-decoration: none;
     padding: 13px 26px;
     border-radius: 12px;
@@ -251,8 +270,8 @@ body {
 }
 
 .btn-batal:hover {
-    background: #daf2e5;
-    color: #205640;
+    background: #dcfce7;
+    color: #15803d;
 }
 
 /* Layar sedang */

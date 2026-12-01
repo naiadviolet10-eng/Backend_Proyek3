@@ -1,0 +1,318 @@
+package main
+
+import (
+	"bytes"
+	"html/template"
+	"math"
+	"strings"
+	"testing"
+)
+
+func TestKeKgEstimasi(t *testing.T) {
+	kasus := []struct {
+		nama   string
+		jumlah float64
+		satuan string
+		mau    float64
+	}{
+		{"gram ke kg", 500, "gram", 0.5},
+		{"kg langsung", 1.25, "kg", 1.25},
+		{"ml ke kg", 250, "ml", 0.25},
+		{"sdm ke kg", 2, "sdm", 0.03},
+		{"butir estimasi", 2, "butir", 0.11},
+		{"nol atau negatif", -1, "kg", 0},
+	}
+
+	for _, k := range kasus {
+		t.Run(k.nama, func(t *testing.T) {
+			got := keKgEstimasi(k.jumlah, k.satuan)
+			if math.Abs(got-k.mau) > 1e-6 {
+				t.Fatalf("keKgEstimasi(%v, %q) = %v, mau %v", k.jumlah, k.satuan, got, k.mau)
+			}
+		})
+	}
+}
+
+func TestHargaBahanPerKg(t *testing.T) {
+	// Harga spesifik dari database harus mengalahkan harga default kategori
+	if got := hargaBahanPerKg(infoHargaBahan{Kategori: "Sayuran", HargaPerKg: 28000}); got != 28000 {
+		t.Fatalf("harga spesifik = %v, mau 28000", got)
+	}
+	// Jika harga_per_kg = 0, pakai estimasi rata-rata kategori
+	if got := hargaBahanPerKg(infoHargaBahan{Kategori: "Protein Hewani", HargaPerKg: 0}); got != 60000 {
+		t.Fatalf("fallback protein hewani = %v, mau 60000", got)
+	}
+	if got := hargaBahanPerKg(infoHargaBahan{Kategori: "Sayuran", HargaPerKg: 0}); got != 15000 {
+		t.Fatalf("fallback sayuran = %v, mau 15000", got)
+	}
+	if got := hargaBahanPerKg(infoHargaBahan{Kategori: "", HargaPerKg: 0}); got != 20000 {
+		t.Fatalf("fallback default = %v, mau 20000", got)
+	}
+}
+
+func TestHitungMetrikWaste(t *testing.T) {
+	w, e, b := hitungMetrikWaste(0, 0)
+	if w != 0 || e != 0 || b != 0 {
+		t.Fatalf("kosong = (%v, %v, %v), mau (0, 0, 0)", w, e, b)
+	}
+
+	w, e, b = hitungMetrikWaste(3, 1)
+	if w != 25 || e != 75 || b != 75 {
+		t.Fatalf("3kg pakai 1kg buang = (%v, %v, %v), mau (25, 75, 75)", w, e, b)
+	}
+}
+
+func TestFormatRupiah(t *testing.T) {
+	if got := formatRupiah(0); got != "0" {
+		t.Fatalf("0 -> %q", got)
+	}
+	if got := formatRupiah(150000); got != "150.000" {
+		t.Fatalf("150000 -> %q", got)
+	}
+	if got := formatRupiah(2345678.4); got != "2.345.678" {
+		t.Fatalf("2345678.4 -> %q", got)
+	}
+}
+
+func TestEvaluasiBarisUser(t *testing.T) {
+	// 1. User belum punya profil & log makan
+	kosong := evaluasiBarisUser("u1", "Budi", "budi@test.com", ringkasanMakanUser{}, nil, nil)
+	if kosong.UsiaLabel != "Umum" || kosong.StatusClass != "muted" {
+		t.Fatalf("user kosong = (%q, %q)", kosong.UsiaLabel, kosong.StatusClass)
+	}
+
+	// 2. Ibu hamil dengan log makan cukup
+	hamil := evaluasiBarisUser("u2", "Sari", "sari@test.com",
+		ringkasanMakanUser{HariLog: 4, Kalori: 2100, Protein: 65, Karbo: 280, Lemak: 60},
+		nil,
+		&ringkasanHamilUser{HPHT: "2026-07-01", Status: "hamil"},
+	)
+	if hamil.StatusGizi != "Normal" || hamil.StatusClass != "normal" {
+		t.Fatalf("ibu hamil cukup = (%q, %q)", hamil.StatusGizi, hamil.StatusClass)
+	}
+
+	// 3. Anak dengan data pengukuran WHO
+	anak := evaluasiBarisUser("u3", "Ani", "ani@test.com",
+		ringkasanMakanUser{HariLog: 5, Kalori: 1100, Protein: 30, Karbo: 140, Lemak: 35},
+		&ringkasanAnakUser{
+			Nama:         "Raka",
+			Gender:       "Laki-laki",
+			TanggalLahir: "2025-12-01",
+			AdaUkur:      true,
+			BeratKg:      9.5,
+			TinggiCm:     75.0,
+			TanggalUkur:  "2026-12-01",
+		},
+		nil,
+	)
+	if anak.Kalori != "1100" || anak.Kesimpulan == "" || anak.Rekomendasi == "" {
+		t.Fatalf("anak evaluasi tidak lengkap: %+v", anak)
+	}
+}
+
+func TestRenderTemplateMonitoring(t *testing.T) {
+	tmpl, err := template.ParseFiles("templates/monitoring.html")
+	if err != nil {
+		t.Fatalf("gagal parse templates/monitoring.html: %v", err)
+	}
+
+	var buf bytes.Buffer
+	data := DataMonitoring{
+		AdminNama:         "admindapurcerdas",
+		AdminInisial:      "A",
+		TotalPengguna:     2,
+		TotalResep:        5,
+		TotalBahan:        10,
+		TotalMenu:         4,
+		BahanDigunakan:    "3.5",
+		BahanTerbuang:     "0.5",
+		PersentaseWaste:   "12.5",
+		EfisiensiBahan:    "87.5",
+		EfisiensiBar:      "87.5",
+		TotalPenghematan:  "105.000",
+		BahanDimanfaatkan: "3.5",
+		Periode:           "30 Hari Terakhir",
+		Users: []UserMonitoringRow{
+			evaluasiBarisUser("u1", "Rina", "rina@example.com",
+				ringkasanMakanUser{HariLog: 3, Kalori: 1850, Protein: 55, Karbo: 230, Lemak: 50},
+				nil, &ringkasanHamilUser{HPHT: "2026-07-01", Status: "hamil"}),
+		},
+	}
+	if err := tmpl.Execute(&buf, data); err != nil {
+		t.Fatalf("gagal execute templates/monitoring.html: %v", err)
+	}
+	out := buf.String()
+	for _, wajib := range []string{"admindapurcerdas", "105.000", "87.5%", `data-width="87.5"`, "Rina", "Lihat Analisis"} {
+		if !strings.Contains(out, wajib) {
+			t.Fatalf("output HTML tidak mengandung %q", wajib)
+		}
+	}
+	if strings.Contains(out, "ZgotmplZ") {
+		t.Fatalf("output HTML mengandung ZgotmplZ")
+	}
+}
+
+func TestUraiResepAIViewDanTemplateMenuDashboard(t *testing.T) {
+	rv := uraiResepAIView(
+		12,
+		"Tim Ayam Cincang Sayur",
+		"",
+		2,
+		"[]",
+		"[]",
+		"{}",
+		`{"deskripsi":"Menu MPASI lembut","porsi":2,"tag":"Balita","nutrisi":{"kalori":240,"protein":14,"lemak":7,"karbohidrat":28},"bahan":[{"nama":"Daging Ayam","jumlah":"100 gram"},{"nama":"Bayam","jumlah":"50 gram"}],"langkah":["Rebus ayam","Campur sayur"]}`,
+	)
+	if rv.DetailURL != "/resep/ai-12" || !rv.ReadOnly || len(rv.Baris) != 2 || rv.PerPorsi.Kalori != 240 {
+		t.Fatalf("uraiResepAIView tidak sesuai: %+v", rv)
+	}
+
+	// Render dashboard.html
+	tmplDash, err := template.ParseFiles("templates/dashboard.html")
+	if err != nil {
+		t.Fatalf("parse dashboard.html: %v", err)
+	}
+	var bufDash bytes.Buffer
+	if err := tmplDash.Execute(&bufDash, struct {
+		AdminNama, AdminInisial, Tanggal, Waktu string
+		AdminAdaFoto                            bool
+		AdminFotoVer                            int64
+		Ringkasan
+	}{
+		AdminNama:    "admin",
+		AdminInisial: "A",
+		Tanggal:      "01 Desember 2026",
+		Waktu:        "18:00:00",
+		Ringkasan: Ringkasan{
+			TotalBahan:        320,
+			TotalResep:        2,
+			TotalMenu:         4,
+			TotalPengguna:     12,
+			MenuTanpaGizi:     0,
+			MenuTanpaGambar:   1,
+			MenuUmum:          1,
+			MenuIbuHamil:      1,
+			MenuIbuMenyusui:   1,
+			MenuBalita:        1,
+			BahanDigunakan:    "3.5",
+			BahanTerbuang:     "0.5",
+			EfisiensiBahan:    "87.5",
+			EfisiensiBar:      "87.5",
+			TotalPenghematan:  "105.000",
+			BahanDimanfaatkan: "3.5",
+		},
+	}); err != nil {
+		t.Fatalf("execute dashboard.html: %v", err)
+	}
+	for _, wajib := range []string{"Menu belum ada info gizi", "Dampak &amp; Penghematan Sistem", "Sebaran Menu per Sasaran", "1 Menu", "105.000"} {
+		if !strings.Contains(bufDash.String(), wajib) {
+			t.Fatalf("dashboard.html belum memuat %q", wajib)
+		}
+	}
+
+	// Render menu.html & detail_resep.html dengan funcsResep
+	mv := MenuView{
+		Menu: Menu{
+			ID:                7,
+			Nama:              "Nasi Ayam Sayur",
+			Deskripsi:         "Menu sehat untuk keluarga.",
+			Kelompok:          "Umum",
+			SasaranDetail:     "Keluarga",
+			Porsi:             1,
+			Kalori:            450,
+			Protein:           30,
+			Lemak:             12,
+			Karbohidrat:       60,
+			GambarContentType: "image/jpeg",
+		},
+		PerPorsi: Gizi{
+			Kalori:      450,
+			Protein:     30,
+			Lemak:       12,
+			Karbohidrat: 60,
+		},
+	}
+	tmplMenu, err := template.New("menu.html").Funcs(funcsResep).ParseFiles("templates/menu.html")
+	if err != nil {
+		t.Fatalf("parse menu.html: %v", err)
+	}
+	var bufMenu bytes.Buffer
+	if err := tmplMenu.ExecuteTemplate(&bufMenu, "menu.html", struct {
+		Kelompok    string
+		Hitung      map[string]int
+		DaftarMenu  []MenuView
+		DaftarResep []ResepView
+	}{
+		Hitung:      map[string]int{"Umum": 1, "Ibu Hamil": 1, "Ibu Menyusui": 1, "Balita": 1},
+		DaftarMenu:  []MenuView{mv},
+		DaftarResep: []ResepView{rv},
+	}); err != nil {
+		t.Fatalf("execute menu.html: %v", err)
+	}
+	for _, wajib := range []string{"/resep/ai-12", "1 Menu", "menu-card-grid", "resep-grid", "resep-card", "/menu/7", "/menu/7/gambar"} {
+		if !strings.Contains(bufMenu.String(), wajib) {
+			t.Fatalf("menu.html tidak memuat %q", wajib)
+		}
+	}
+
+	tmplDetailMenu, err := template.New("detail_menu.html").Funcs(funcsResep).ParseFiles("templates/detail_menu.html")
+	if err != nil {
+		t.Fatalf("parse detail_menu.html: %v", err)
+	}
+	var bufDetailMenu bytes.Buffer
+	if err := tmplDetailMenu.ExecuteTemplate(&bufDetailMenu, "detail_menu.html", mv); err != nil {
+		t.Fatalf("execute detail_menu.html: %v", err)
+	}
+	for _, wajib := range []string{"Nasi Ayam Sayur", "450 kkal", "/menu/7/gambar", "Kandungan Gizi"} {
+		if !strings.Contains(bufDetailMenu.String(), wajib) {
+			t.Fatalf("detail_menu.html tidak memuat %q", wajib)
+		}
+	}
+
+	tmplDetail, err := template.New("detail_resep.html").Funcs(funcsResep).ParseFiles("templates/detail_resep.html")
+	if err != nil {
+		t.Fatalf("parse detail_resep.html: %v", err)
+	}
+	var bufDetail bytes.Buffer
+	if err := tmplDetail.ExecuteTemplate(&bufDetail, "detail_resep.html", rv); err != nil {
+		t.Fatalf("execute detail_resep.html: %v", err)
+	}
+	if strings.Contains(bufDetail.String(), "Edit Resep") {
+		t.Fatalf("detail_resep.html seharusnya menyembunyikan tombol Edit untuk resep AI")
+	}
+
+	tmplProfil, err := template.ParseFiles("templates/profil.html")
+	if err != nil {
+		t.Fatalf("parse profil.html: %v", err)
+	}
+	var bufProfil bytes.Buffer
+	if err := tmplProfil.Execute(&bufProfil, dataProfil{
+		Username:       "admindapurcerdas",
+		Nama:           "Administrator",
+		Inisial:        "A",
+		AdaFoto:        true,
+		FotoVer:        12345,
+		Peran:          "Administrator",
+		TerdaftarSejak: "01 Des 2026, 18:00 WIB",
+		TerakhirDiubah: "01 Des 2026, 21:00 WIB",
+		Sukses:         "Profil diperbarui",
+	}); err != nil {
+		t.Fatalf("execute profil.html: %v", err)
+	}
+	for _, wajib := range []string{"Edit Informasi Profil", "Keamanan &amp; Password", "01 Des 2026, 18:00 WIB", "Profil diperbarui", `name="username"`, `name="foto"`, `/profil/foto?v=12345`} {
+		if !strings.Contains(bufProfil.String(), wajib) {
+			t.Fatalf("profil.html belum memuat %q", wajib)
+		}
+	}
+}
+
+func TestValidasiUsernameAdmin(t *testing.T) {
+	if !validasiUsernameAdmin("admin_dapur.01") {
+		t.Fatal("username valid ditolak")
+	}
+	for _, buruk := range []string{"ab", "ada spasi", "HurufBesar", "admin@mail", ""} {
+		if validasiUsernameAdmin(buruk) {
+			t.Fatalf("username tidak valid %q lolos", buruk)
+		}
+	}
+}

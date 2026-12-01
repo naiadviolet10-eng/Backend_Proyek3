@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Menu & Resep - Dapur Cerdas</title>
-    <link rel="stylesheet" href="/static/css/menu.css?v=11">
-    <link rel="stylesheet" href="/static/css/resep.css?v=11">
+    <link rel="stylesheet" href="/static/css/menu.css?v=19">
+    <link rel="stylesheet" href="/static/css/resep.css?v=19">
 </head>
 <body>
 
@@ -17,7 +17,10 @@
                 <p>Susun menu dari bahan pangan, resep dibuat oleh AI</p>
             </div>
         </div>
-        <a href="/dashboard" class="back-button">← Dashboard</a>
+        <a href="/dashboard" class="back-button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+            <span>Dashboard</span>
+        </a>
     </header>
 
     <main class="container">
@@ -26,45 +29,41 @@
         <section class="menu-category">
             <a href="/menu?kelompok=Umum"
                class="category-card umum-card {{if eq .Kelompok "Umum"}}aktif{{end}}">
-                <div class="category-icon">🍚</div>
                 <div class="category-content">
                     <span>Untuk semua orang</span>
                     <h3>Umum</h3>
                     <p>Makanan bergizi seimbang untuk kebutuhan sehari-hari.</p>
-                    <strong class="category-count">{{index .Hitung "Umum"}} menu</strong>
+                    <strong class="category-count">{{index .Hitung "Umum"}} Menu</strong>
                 </div>
             </a>
 
             <a href="/menu?kelompok=Ibu%20Hamil"
                class="category-card hamil-card {{if eq .Kelompok "Ibu Hamil"}}aktif{{end}}">
-                <div class="category-icon">🤰</div>
                 <div class="category-content">
                     <span>1000 HPK</span>
                     <h3>Ibu Hamil</h3>
                     <p>Menu untuk mendukung gizi ibu dan janin selama kehamilan.</p>
-                    <strong class="category-count">{{index .Hitung "Ibu Hamil"}} menu</strong>
+                    <strong class="category-count">{{index .Hitung "Ibu Hamil"}} Menu</strong>
                 </div>
             </a>
 
             <a href="/menu?kelompok=Ibu%20Menyusui"
                class="category-card menyusui-card {{if eq .Kelompok "Ibu Menyusui"}}aktif{{end}}">
-                <div class="category-icon">🤱</div>
                 <div class="category-content">
                     <span>1000 HPK</span>
                     <h3>Ibu Menyusui</h3>
                     <p>Menu untuk menunjang produksi ASI dan pemulihan ibu.</p>
-                    <strong class="category-count">{{index .Hitung "Ibu Menyusui"}} menu</strong>
+                    <strong class="category-count">{{index .Hitung "Ibu Menyusui"}} Menu</strong>
                 </div>
             </a>
 
             <a href="/menu?kelompok=Balita"
                class="category-card balita-card {{if eq .Kelompok "Balita"}}aktif{{end}}">
-                <div class="category-icon">👶</div>
                 <div class="category-content">
                     <span>1000 HPK</span>
                     <h3>Balita</h3>
                     <p>MPASI dan makanan anak yang sesuai dengan usianya.</p>
-                    <strong class="category-count">{{index .Hitung "Balita"}} menu</strong>
+                    <strong class="category-count">{{index .Hitung "Balita"}} Menu</strong>
                 </div>
             </a>
         </section>
@@ -73,7 +72,7 @@
         <section class="page-header">
             <div>
                 <h2>{{if .Kelompok}}Menu {{.Kelompok}}{{else}}Semua Menu{{end}}</h2>
-                <p>Menu disusun dari bahan pangan. Gizi menu dihitung otomatis dari bahan di dalamnya.</p>
+                <p>Klik kartu menu untuk melihat detail kandungan gizi lengkapnya.</p>
             </div>
             <a href="/menu/tambah{{if .Kelompok}}?kelompok={{urlquery .Kelompok}}{{end}}" class="add-button">+ Tambah Menu</a>
         </section>
@@ -87,91 +86,65 @@
             {{end}}
         </section>
 
-        <div id="daftar-menu">
+        <div id="daftar-menu" class="menu-grid">
         {{range $m := .DaftarMenu}}
-        <section class="form-card menu-card" data-nama="{{$m.Nama}}">
-
-            <div class="menu-head">
-                <div>
-                    <h3 class="menu-judul"><a href="/menu/{{$m.ID}}">{{$m.Nama}}</a></h3>
-                    <p class="menu-info">
-                        <span class="tag-kelompok {{if eq $m.Kelompok "Umum"}}tag-umum{{else if eq $m.Kelompok "Ibu Hamil"}}tag-hamil{{else if eq $m.Kelompok "Ibu Menyusui"}}tag-menyusui{{else}}tag-balita{{end}}">{{$m.Kelompok}}</span>
-                        {{if $m.SasaranDetail}}{{$m.SasaranDetail}} · {{end}}{{$m.Porsi}} porsi
-                        {{if $m.Deskripsi}} · {{$m.Deskripsi}}{{end}}
-                    </p>
-                </div>
-                <div class="menu-aksi">
-                    <a href="/menu/{{$m.ID}}" class="btn-detail">Detail</a>
-                    <a href="/menu/{{$m.ID}}/edit" class="btn-edit">Edit</a>
-                    <form action="/menu/{{$m.ID}}/hapus" method="POST" class="form-hapus"
-                          onsubmit="return confirm('Yakin ingin menghapus menu ini?')">
-                        <button type="submit" class="btn-hapus">Hapus</button>
-                    </form>
-                </div>
-            </div>
-
-            <p class="label-kecil">Bahan dalam menu ini</p>
-            <table class="tabel-kecil">
-                <thead>
-                    <tr>
-                        <th>Bahan</th>
-                        <th>Jumlah<small>(gram)</small></th>
-                        <th>Kalori</th>
-                        <th>Protein</th>
-                        <th>Lemak</th>
-                        <th>Karbo</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {{range $m.Bahan}}
-                    <tr>
-                        <td class="nama">{{.Nama}}</td>
-                        <td>{{f1 .Jumlah}}</td>
-                        <td>{{f1 .Gizi.Kalori}}</td>
-                        <td>{{f1 .Gizi.Protein}}</td>
-                        <td>{{f1 .Gizi.Lemak}}</td>
-                        <td>{{f1 .Gizi.Karbohidrat}}</td>
-                    </tr>
+        <article class="menu-card-grid menu-card" data-nama="{{$m.Nama}}">
+            <a href="/menu/{{$m.ID}}" class="menu-card-link">
+                <div class="menu-thumb">
+                    {{if $m.GambarContentType}}
+                    <img src="/menu/{{$m.ID}}/gambar" alt="{{$m.Nama}}" loading="lazy">
                     {{else}}
-                    <tr>
-                        <td colspan="6" class="kosong-kecil">Belum ada bahan. <a href="/menu/{{$m.ID}}/edit">Tambah bahan</a></td>
-                    </tr>
+                    <div class="menu-thumb-empty" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
+                    </div>
                     {{end}}
-                </tbody>
-                <tfoot>
-                    <tr>
-                        <td colspan="2"><strong>Total menu</strong></td>
-                        <td><strong>{{f1 $m.Total.Kalori}}</strong></td>
-                        <td><strong>{{f1 $m.Total.Protein}}</strong></td>
-                        <td><strong>{{f1 $m.Total.Lemak}}</strong></td>
-                        <td><strong>{{f1 $m.Total.Karbohidrat}}</strong></td>
-                    </tr>
-                    <tr>
-                        <td colspan="2"><strong>Per porsi</strong></td>
-                        <td>{{f1 $m.PerPorsi.Kalori}}</td>
-                        <td>{{f1 $m.PerPorsi.Protein}}</td>
-                        <td>{{f1 $m.PerPorsi.Lemak}}</td>
-                        <td>{{f1 $m.PerPorsi.Karbohidrat}}</td>
-                    </tr>
-                </tfoot>
-            </table>
+                </div>
 
-            <div class="resep-ai">
-                <span class="label-kecil">Resep dari AI</span>
-                {{if $m.Resep}}
-                    {{range $m.Resep}}<a href="/resep/{{.ID}}" class="resep-chip">{{.Nama}}</a>{{end}}
-                {{else}}
-                    <span class="resep-belum">Belum ada resep untuk menu ini.</span>
-                {{end}}
+                <div class="menu-card-body">
+                    <span class="tag-kelompok {{if eq $m.Kelompok "Umum"}}tag-umum{{else if eq $m.Kelompok "Ibu Hamil"}}tag-hamil{{else if eq $m.Kelompok "Ibu Menyusui"}}tag-menyusui{{else}}tag-balita{{end}}">{{$m.Kelompok}}</span>
+
+                    <h3 class="menu-card-title">{{$m.Nama}}</h3>
+                    <p class="menu-card-desc">{{if $m.Deskripsi}}{{$m.Deskripsi}}{{else}}Menu sehat untuk keluarga.{{end}}</p>
+
+                    <div class="menu-meta-pills">
+                        <span class="pill-kalori">{{angka $m.PerPorsi.Kalori}} kkal</span>
+                        <span class="pill-porsi">{{$m.Porsi}} porsi</span>
+                    </div>
+
+                    <div class="gizi-box">
+                        <div class="gizi-box-title">Kandungan Gizi</div>
+                        <div class="gizi-box-grid">
+                            <div>
+                                <span>Protein</span>
+                                <strong>{{angka $m.PerPorsi.Protein}} g</strong>
+                            </div>
+                            <div>
+                                <span>Lemak</span>
+                                <strong>{{angka $m.PerPorsi.Lemak}} g</strong>
+                            </div>
+                            <div>
+                                <span>Karbo</span>
+                                <strong>{{angka $m.PerPorsi.Karbohidrat}} g</strong>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </a>
+
+            <div class="menu-card-footer">
+                <a href="/menu/{{$m.ID}}/edit" class="btn-edit">Edit</a>
+                <form action="/menu/{{$m.ID}}/hapus" method="POST" class="form-hapus"
+                      onsubmit="return confirm('Yakin ingin menghapus menu ini?')">
+                    <button type="submit" class="btn-hapus">Hapus</button>
+                </form>
             </div>
-
-        </section>
+        </article>
         {{else}}
-        <section class="form-card">
+        <section class="form-card menu-empty-span">
             <div class="empty">
                 <div class="empty-icon">🍽️</div>
                 <strong>Belum ada menu{{if .Kelompok}} untuk {{.Kelompok}}{{end}}</strong>
-                <p>Mulai dengan memilih bahan pangan dan jumlah gramnya.</p>
+                <p>Klik "+ Tambah Menu" untuk menambahkan menu dan gizinya.</p>
             </div>
         </section>
         {{end}}
@@ -181,50 +154,46 @@
         <section class="page-header" style="margin-top:40px">
             <div>
                 <h2>Semua Resep</h2>
-                <p>Resep dibuat oleh AI untuk setiap menu dan hanya bisa dilihat di sini. Gizi dihitung per porsi.</p>
+                <p>Daftar resep pustaka dan resep hasil racikan AI. Gizi ditampilkan per porsi.</p>
             </div>
         </section>
 
-        <section class="table-card">
-            <table>
-                <thead>
-                    <tr>
-                        <th>No</th>
-                        <th>Nama Resep</th>
-                        <th>Untuk Menu</th>
-                        <th>Porsi</th>
-                        <th>Bahan</th>
-                        <th>Kalori<small>(kkal/porsi)</small></th>
-                        <th>Protein<small>(g/porsi)</small></th>
-                        <th>Lemak<small>(g/porsi)</small></th>
-                        <th>Karbohidrat<small>(g/porsi)</small></th>
-                        <th>Aksi</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {{range $i, $r := .DaftarResep}}
-                    <tr>
-                        <td>{{inc $i}}</td>
-                        <td class="nama"><a href="/resep/{{$r.ID}}">{{$r.Nama}}</a></td>
-                        <td class="nama">{{if $r.MenuID}}<a href="/menu/{{$r.MenuID}}">{{$r.MenuNama}}</a>{{else}}<span class="muted">-</span>{{end}}</td>
-                        <td>{{$r.Porsi}}</td>
-                        <td>{{len $r.Baris}} bahan</td>
-                        <td>{{f1 $r.PerPorsi.Kalori}}</td>
-                        <td>{{f1 $r.PerPorsi.Protein}}</td>
-                        <td>{{f1 $r.PerPorsi.Lemak}}</td>
-                        <td>{{f1 $r.PerPorsi.Karbohidrat}}</td>
-                        <td>
-                            <a href="/resep/{{$r.ID}}" class="btn-detail">Detail</a>
-                        </td>
-                    </tr>
-                    {{else}}
-                    <tr>
-                        <td colspan="10" class="empty">Belum ada resep. Resep akan muncul setelah dibuat oleh AI.</td>
-                    </tr>
-                    {{end}}
-                </tbody>
-            </table>
-        </section>
+        <div id="daftar-resep" class="resep-grid">
+            {{range $i, $r := .DaftarResep}}
+            <article class="resep-card">
+                <div class="resep-card-top">
+                    <div class="resep-card-main">
+                        <div class="resep-badges">
+                            <span class="resep-num">#{{inc $i}}</span>
+                            {{if $r.MenuID}}
+                            <a href="/menu/{{$r.MenuID}}" class="resep-source-badge">{{$r.MenuNama}}</a>
+                            {{else if $r.Tag}}
+                            <span class="resep-source-badge">{{$r.Tag}}</span>
+                            {{end}}
+                        </div>
+                        <a href="{{$r.DetailURL}}" class="resep-card-title">{{$r.Nama}}</a>
+                    </div>
+                    <a href="{{$r.DetailURL}}" class="btn-detail">Detail</a>
+                </div>
+
+                <div class="resep-meta-strip">
+                    <span><strong>{{$r.Porsi}}</strong> porsi</span>
+                    <span><strong>{{len $r.Baris}}</strong> bahan</span>
+                    <span class="resep-kalori">{{f1 $r.PerPorsi.Kalori}} kkal</span>
+                    <span>Protein <strong>{{f1 $r.PerPorsi.Protein}} g</strong></span>
+                    <span>Lemak <strong>{{f1 $r.PerPorsi.Lemak}} g</strong></span>
+                    <span>Karbo <strong>{{f1 $r.PerPorsi.Karbohidrat}} g</strong></span>
+                </div>
+            </article>
+            {{else}}
+            <section class="form-card menu-empty-span">
+                <div class="empty">
+                    <strong>Belum ada resep</strong>
+                    <p>Resep akan muncul setelah dibuat oleh AI.</p>
+                </div>
+            </section>
+            {{end}}
+        </div>
 
     </main>
 
