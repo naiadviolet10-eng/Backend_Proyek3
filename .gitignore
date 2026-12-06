@@ -1,3 +1,4 @@
 .env
 Proyek3.exe
 *.exe
+gocache/
