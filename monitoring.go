@@ -617,7 +617,8 @@ func bangunDataMonitoring(ctx context.Context, adminUsername string) DataMonitor
 func monitoringPage(w http.ResponseWriter, r *http.Request) {
 	tmpl, err := template.ParseFiles("templates/monitoring.html")
 	if err != nil {
-		http.Error(w, "Template monitoring error: "+err.Error(), http.StatusInternalServerError)
+		log.Printf("ERROR template monitoring: %v", err)
+		http.Error(w, "Halaman monitoring sedang tidak tersedia", http.StatusInternalServerError)
 		return
 	}
 
@@ -627,6 +628,7 @@ func monitoringPage(w http.ResponseWriter, r *http.Request) {
 	data := bangunDataMonitoring(r.Context(), adminUser)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := tmpl.Execute(w, data); err != nil {
-		http.Error(w, "Gagal menampilkan halaman monitoring: "+err.Error(), http.StatusInternalServerError)
+		log.Printf("ERROR execute monitoring: %v", err)
+		http.Error(w, "Gagal menampilkan halaman monitoring", http.StatusInternalServerError)
 	}
 }

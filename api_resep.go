@@ -416,6 +416,10 @@ Aturan takaran:
 // POST /api/recipes/generate
 func apiGenerateResep(w http.ResponseWriter, r *http.Request) {
 	u, _ := penggunaKonteks(r.Context())
+	if !pembatasAI.izinkan("user:" + u.ID) {
+		kirimPesan(w, http.StatusTooManyRequests, "Terlalu banyak permintaan generasi resep. Coba lagi sebentar.")
+		return
+	}
 	var isian struct {
 		IngredientIDs []int64 `json:"ingredient_ids"`
 	}

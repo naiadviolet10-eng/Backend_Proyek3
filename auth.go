@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"fmt"
 	"html/template"
 	"log"
 	"net/http"
@@ -34,21 +33,41 @@ func init() {
 		Path:     "/",
 		MaxAge:   60 * 60 * 3, // login berlaku 3 jam
 		HttpOnly: true,
-		Secure:   false, // ganti true kalau sudah pakai HTTPS
+		Secure:   apakahHTTPS(nil),
 		SameSite: http.SameSiteLaxMode,
 	}
+}
+
+// simpanSesiCookie menyalin opsi sesi dan otomatis mengaktifkan flag Secure saat HTTPS.
+func simpanSesiCookie(w http.ResponseWriter, r *http.Request, sess *sessions.Session) error {
+	opsi := *store.Options
+	opsi.Secure = apakahHTTPS(r)
+	sess.Options = &opsi
+	return sess.Save(r, w)
 }
 
 func loginHandler(w http.ResponseWriter, r *http.Request) {
 	tmpl, err := template.ParseFiles("templates/login.html")
 	if err != nil {
-		http.Error(w, "Template login error: "+err.Error(), http.StatusInternalServerError)
+		log.Printf("ERROR template login: %v", err)
+		http.Error(w, "Halaman login sedang tidak tersedia", http.StatusInternalServerError)
 		return
 	}
 
 	if r.Method == http.MethodGet {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		tmpl.Execute(w, map[string]string{})
+		return
+	}
+
+	ip := ambilIPKlien(r)
+	if pembatasLogin.terkunci(ip) {
+		log.Printf("KEAMANAN: login dibatasi (rate limit) untuk IP %s", ip)
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(http.StatusTooManyRequests)
+		tmpl.Execute(w, map[string]string{
+			"Error": "Terlalu banyak percobaan login gagal. Coba lagi dalam beberapa menit.",
+		})
 		return
 	}
 
@@ -73,7 +92,8 @@ func loginHandler(w http.ResponseWriter, r *http.Request) {
 	`, username).Scan(&passwordHash)
 
 	if err != nil || bcrypt.CompareHashAndPassword([]byte(passwordHash), []byte(password)) != nil {
-		log.Printf("login gagal untuk user %q", username)
+		pembatasLogin.catat(ip)
+		log.Printf("login gagal untuk user %q dari IP %s", username, ip)
 		tmpl.Execute(w, map[string]string{
 			"Error": "Username atau password salah",
 			"Email": username,
@@ -81,11 +101,12 @@ func loginHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	pembatasLogin.reset(ip)
 	sess, _ := store.Get(r, "session")
 	sess.Values["username"] = username
-	if err := sess.Save(r, w); err != nil {
+	if err := simpanSesiCookie(w, r, sess); err != nil {
 		log.Printf("gagal menyimpan session: %v", err)
-		http.Error(w, "Gagal menyimpan session: "+err.Error(), http.StatusInternalServerError)
+		http.Error(w, "Gagal menyimpan sesi login", http.StatusInternalServerError)
 		return
 	}
 
@@ -94,8 +115,11 @@ func loginHandler(w http.ResponseWriter, r *http.Request) {
 
 func logoutHandler(w http.ResponseWriter, r *http.Request) {
 	sess, _ := store.Get(r, "session")
-	sess.Options.MaxAge = -1
-	sess.Save(r, w)
+	opsi := *store.Options
+	opsi.MaxAge = -1
+	opsi.Secure = apakahHTTPS(r)
+	sess.Options = &opsi
+	_ = sess.Save(r, w)
 	http.Redirect(w, r, "/login", http.StatusSeeOther)
 }
 
@@ -333,7 +357,7 @@ func profilPage(w http.ResponseWriter, r *http.Request) {
 						} else {
 							if usernameBaru != strings.ToLower(username) {
 								sess.Values["username"] = usernameBaru
-								_ = sess.Save(r, w)
+								_ = simpanSesiCookie(w, r, sess)
 								username = usernameBaru
 							}
 							pesanSukses = "Informasi profil berhasil diperbarui."
@@ -382,7 +406,8 @@ func profilPage(w http.ResponseWriter, r *http.Request) {
 
 	tmpl, err := template.ParseFiles("templates/profil.html")
 	if err != nil {
-		http.Error(w, "Template profil error: "+err.Error(), http.StatusInternalServerError)
+		log.Printf("ERROR template profil: %v", err)
+		http.Error(w, "Halaman profil sedang tidak tersedia", http.StatusInternalServerError)
 		return
 	}
 
@@ -401,6 +426,7 @@ func profilPage(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := tmpl.Execute(w, data); err != nil {
-		http.Error(w, fmt.Sprintf("Gagal menampilkan halaman profil: %v", err), http.StatusInternalServerError)
+		log.Printf("ERROR execute profil: %v", err)
+		http.Error(w, "Gagal menampilkan halaman profil", http.StatusInternalServerError)
 	}
 }

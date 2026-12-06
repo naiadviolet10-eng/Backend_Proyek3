@@ -193,6 +193,11 @@ func apiRacikAI(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if !pembatasAI.izinkan("user:" + u.ID) {
+		kirimPesan(w, http.StatusTooManyRequests, "Terlalu banyak permintaan racik resep. Coba lagi sebentar.")
+		return
+	}
+
 	r.Body = http.MaxBytesReader(w, r.Body, maksBacaBody)
 	defer r.Body.Close()
 

@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"html/template"
 	"math"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestKeKgEstimasi(t *testing.T) {
@@ -367,5 +369,103 @@ func TestURLGambarMenuDanStokResep(t *testing.T) {
 	}
 	if items[2].ImageURL != nil {
 		t.Fatalf("normGambarStokResep seharusnya nil saat ImagePath kosong: %+v", items[2])
+	}
+}
+
+func TestKeamananHeaderCSRFHTTPSDanRateLimit(t *testing.T) {
+	t.Setenv("APP_URL", "")
+	t.Setenv("BASE_URL", "")
+	t.Setenv("COOKIE_SECURE", "")
+
+	reqHTTP := httptest.NewRequest(http.MethodGet, "http://localhost:8080/login", nil)
+	if apakahHTTPS(reqHTTP) {
+		t.Fatal("request HTTP localhost seharusnya tidak terdeteksi HTTPS")
+	}
+
+	reqProxy := httptest.NewRequest(http.MethodGet, "http://example.com/login", nil)
+	reqProxy.Header.Set("X-Forwarded-Proto", "https")
+	if !apakahHTTPS(reqProxy) {
+		t.Fatal("X-Forwarded-Proto=https seharusnya terdeteksi HTTPS")
+	}
+
+	t.Setenv("COOKIE_SECURE", "true")
+	if !apakahHTTPS(reqHTTP) {
+		t.Fatal("COOKIE_SECURE=true seharusnya mengaktifkan mode HTTPS")
+	}
+	t.Setenv("COOKIE_SECURE", "")
+
+	// Uji middleware securityHeaders & proteksi CSRF origin admin
+	handler := securityHeaders(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	// 1. Cross-site POST ke admin harus ditolak 403
+	reqCross := httptest.NewRequest(http.MethodPost, "http://localhost:8080/menu/1/hapus", nil)
+	reqCross.Host = "localhost:8080"
+	reqCross.Header.Set("Sec-Fetch-Site", "cross-site")
+	reqCross.Header.Set("Origin", "https://evil.example")
+	recCross := httptest.NewRecorder()
+	handler.ServeHTTP(recCross, reqCross)
+	if recCross.Code != http.StatusForbidden {
+		t.Fatalf("POST lintas situs seharusnya ditolak 403, dapat %d", recCross.Code)
+	}
+	if recCross.Header().Get("X-Frame-Options") != "DENY" || recCross.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("security headers tidak terpasang lengkap: %+v", recCross.Header())
+	}
+
+	// 2. Same-origin POST ke admin harus diizinkan
+	reqSame := httptest.NewRequest(http.MethodPost, "http://localhost:8080/menu/1/hapus", nil)
+	reqSame.Host = "localhost:8080"
+	reqSame.Header.Set("Sec-Fetch-Site", "same-origin")
+	reqSame.Header.Set("Origin", "http://localhost:8080")
+	recSame := httptest.NewRecorder()
+	handler.ServeHTTP(recSame, reqSame)
+	if recSame.Code != http.StatusOK {
+		t.Fatalf("POST same-origin seharusnya diizinkan 200, dapat %d", recSame.Code)
+	}
+
+	// 3. POST ke /api/ dengan Bearer token tetap lewat dari frontend lain
+	reqAPI := httptest.NewRequest(http.MethodPost, "http://localhost:8080/api/racik-ai", nil)
+	reqAPI.Host = "localhost:8080"
+	reqAPI.Header.Set("Sec-Fetch-Site", "cross-site")
+	reqAPI.Header.Set("Origin", "https://frontend-app.example")
+	recAPI := httptest.NewRecorder()
+	handler.ServeHTTP(recAPI, reqAPI)
+	if recAPI.Code != http.StatusOK {
+		t.Fatalf("POST ke /api/ seharusnya tidak diblokir cek origin admin, dapat %d", recAPI.Code)
+	}
+
+	// 4. Rate limiter login (lock setelah batas tercapai, reset setelah sukses)
+	pl := baruPembatasLaju(3, time.Minute)
+	for i := 0; i < 3; i++ {
+		if pl.terkunci("1.2.3.4") {
+			t.Fatalf("seharusnya belum terkunci pada percobaan ke-%d", i+1)
+		}
+		pl.catat("1.2.3.4")
+	}
+	if !pl.terkunci("1.2.3.4") {
+		t.Fatal("seharusnya terkunci setelah mencapai batas 3 gagal")
+	}
+	pl.reset("1.2.3.4")
+	if pl.terkunci("1.2.3.4") {
+		t.Fatal("seharusnya terbuka lagi setelah reset")
+	}
+
+	// 5. Rate limiter AI (izinkan)
+	pai := baruPembatasLaju(2, time.Minute)
+	for i := 0; i < 2; i++ {
+		if !pai.izinkan("user:1") {
+			t.Fatalf("permintaan ke-%d seharusnya diizinkan", i+1)
+		}
+	}
+	if pai.izinkan("user:1") {
+		t.Fatal("permintaan ke-3 seharusnya ditolak rate limiter")
+	}
+
+	// 6. Ekstraksi IP klien
+	reqIP := httptest.NewRequest(http.MethodGet, "/", nil)
+	reqIP.Header.Set("X-Forwarded-For", "203.0.113.9, 10.0.0.1")
+	if got := ambilIPKlien(reqIP); got != "203.0.113.9" {
+		t.Fatalf("ambilIPKlien salah: %q", got)
 	}
 }

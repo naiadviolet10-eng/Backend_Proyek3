@@ -242,6 +242,11 @@ func resepRacikHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !pembatasAI.izinkan("user:" + userID) {
+		errorResponse(w, http.StatusTooManyRequests, "Terlalu banyak permintaan racik resep. Coba lagi sebentar.")
+		return
+	}
+
 	r.Body = http.MaxBytesReader(w, r.Body, maksBacaBody)
 	var input PermintaanResep
 	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {

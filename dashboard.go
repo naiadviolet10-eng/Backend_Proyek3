@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"html/template"
+	"log"
 	"net/http"
 	"time"
 )
@@ -11,7 +12,8 @@ func dashboardPage(w http.ResponseWriter, r *http.Request) {
 
 	loc, err := time.LoadLocation("Asia/Jakarta")
 	if err != nil {
-		http.Error(w, "Zona waktu tidak ditemukan: "+err.Error(), http.StatusInternalServerError)
+		log.Printf("ERROR zona waktu dashboard: %v", err)
+		http.Error(w, "Terjadi kesalahan konfigurasi waktu server", http.StatusInternalServerError)
 		return
 	}
 
@@ -56,12 +58,14 @@ func dashboardPage(w http.ResponseWriter, r *http.Request) {
 
 	tmpl, err := template.ParseFiles("templates/dashboard.html")
 	if err != nil {
-		http.Error(w, "Template dashboard error: "+err.Error(), http.StatusInternalServerError)
+		log.Printf("ERROR template dashboard: %v", err)
+		http.Error(w, "Halaman dashboard sedang tidak tersedia", http.StatusInternalServerError)
 		return
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := tmpl.Execute(w, data); err != nil {
-		http.Error(w, "Gagal menampilkan halaman dashboard: "+err.Error(), http.StatusInternalServerError)
+		log.Printf("ERROR execute dashboard: %v", err)
+		http.Error(w, "Gagal menampilkan halaman dashboard", http.StatusInternalServerError)
 	}
 }

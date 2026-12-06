@@ -62,10 +62,10 @@ func parseFloat(s string) float64 {
 	return v
 }
 
-// Menampilkan error asli di browser dan mencatatnya di terminal
+// Mencatat detail error ke log server dan mengirim pesan aman ke browser
 func galat(w http.ResponseWriter, pesan string, err error) {
 	log.Println(pesan+":", err)
-	http.Error(w, pesan+": "+err.Error(), http.StatusInternalServerError)
+	http.Error(w, pesan, http.StatusInternalServerError)
 }
 
 // Membaca isian form menjadi struct Bahan (ID dan Gambar diisi oleh pemanggil)
