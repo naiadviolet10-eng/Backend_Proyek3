@@ -193,7 +193,7 @@ func apiRacikAI(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if !pembatasAI.izinkan("user:" + u.ID) {
+	if !pembatasAI.izinkan(kunciRateLimitAI(r, u.ID)) {
 		kirimPesan(w, http.StatusTooManyRequests, "Terlalu banyak permintaan racik resep. Coba lagi sebentar.")
 		return
 	}

@@ -242,7 +242,7 @@ func resepRacikHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if !pembatasAI.izinkan("user:" + userID) {
+	if !pembatasAI.izinkan(kunciRateLimitAI(r, userID)) {
 		errorResponse(w, http.StatusTooManyRequests, "Terlalu banyak permintaan racik resep. Coba lagi sebentar.")
 		return
 	}

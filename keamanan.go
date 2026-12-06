@@ -198,9 +198,17 @@ func (p *pembatasLaju) izinkan(kunci string) bool {
 var (
 	// Maksimal 10 percobaan login gagal per IP dalam 5 menit.
 	pembatasLogin = baruPembatasLaju(10, 5*time.Minute)
-	// Maksimal 15 generasi resep AI per user/IP dalam 1 menit.
-	pembatasAI = baruPembatasLaju(15, time.Minute)
+	// Maksimal 30 generasi resep AI per user/IP dalam 1 menit agar tidak mengganggu demo/pemakaian normal.
+	pembatasAI = baruPembatasLaju(30, time.Minute)
 )
+
+// kunciRateLimitAI menyusun kunci rate limiter per user (cadangan IP bila userID kosong).
+func kunciRateLimitAI(r *http.Request, userID string) string {
+	if strings.TrimSpace(userID) != "" {
+		return "user:" + userID
+	}
+	return "ip:" + ambilIPKlien(r)
+}
 
 // ambilIPKlien mengekstrak alamat IP klien dari header proxy atau RemoteAddr.
 func ambilIPKlien(r *http.Request) string {

@@ -468,4 +468,25 @@ func TestKeamananHeaderCSRFHTTPSDanRateLimit(t *testing.T) {
 	if got := ambilIPKlien(reqIP); got != "203.0.113.9" {
 		t.Fatalf("ambilIPKlien salah: %q", got)
 	}
+
+	// 7. Pastikan rantai middleware main.go (securityHeaders + enableCORS) aman untuk Web & Mobile FE
+	fullChain := securityHeaders(enableCORS(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})))
+
+	reqPreflight := httptest.NewRequest(http.MethodOptions, "/api/racik-ai", nil)
+	reqPreflight.Header.Set("Origin", "http://localhost:5173")
+	recPreflight := httptest.NewRecorder()
+	fullChain.ServeHTTP(recPreflight, reqPreflight)
+	if recPreflight.Code != http.StatusNoContent || recPreflight.Header().Get("Access-Control-Allow-Origin") != "http://localhost:5173" {
+		t.Fatalf("preflight CORS API gagal: code=%d allow-origin=%q", recPreflight.Code, recPreflight.Header().Get("Access-Control-Allow-Origin"))
+	}
+
+	reqFEMenuImg := httptest.NewRequest(http.MethodGet, "/api/menus/7/gambar", nil)
+	reqFEMenuImg.Header.Set("Origin", "https://web-fe.example")
+	recFEMenuImg := httptest.NewRecorder()
+	fullChain.ServeHTTP(recFEMenuImg, reqFEMenuImg)
+	if recFEMenuImg.Code != http.StatusOK || recFEMenuImg.Header().Get("Access-Control-Allow-Origin") != "https://web-fe.example" {
+		t.Fatalf("endpoint gambar menu lintas origin untuk FE gagal: code=%d allow-origin=%q", recFEMenuImg.Code, recFEMenuImg.Header().Get("Access-Control-Allow-Origin"))
+	}
 }
