@@ -19,8 +19,10 @@ func daftarkanAPI() {
 
 	// Fitur Menu (Daftar Menu & Gizi untuk Frontend)
 	http.HandleFunc("GET /api/menus", wajibLoginAPI(apiDaftarMenu))
+	http.HandleFunc("GET /api/menus/{id}/gambar", apiGambarMenu)
 	http.HandleFunc("GET /api/menus/{id}", wajibLoginAPI(apiDetailMenu))
 	http.HandleFunc("GET /api/menu", wajibLoginAPI(apiDaftarMenu))
+	http.HandleFunc("GET /api/menu/{id}/gambar", apiGambarMenu)
 	http.HandleFunc("GET /api/menu/{id}", wajibLoginAPI(apiDetailMenu))
 
 	http.HandleFunc("GET /api/stocks", wajibLoginAPI(apiDaftarStok))

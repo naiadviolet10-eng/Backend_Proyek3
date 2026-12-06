@@ -116,7 +116,8 @@ func dbRingkasan(ctx context.Context) Ringkasan {
 
 	r.MenuTanpaGambar = hitung(ctx, `
 		SELECT count(*) FROM menu
-		WHERE gambar IS NULL OR COALESCE(gambar_content_type, '') = ''`)
+		WHERE COALESCE(gambar_url, '') = ''
+		  AND (gambar IS NULL OR COALESCE(gambar_content_type, '') = '')`)
 
 	if perKelompok, err := dbHitungMenu(ctx); err == nil {
 		r.MenuUmum = perKelompok["Umum"]

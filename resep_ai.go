@@ -20,6 +20,7 @@ type StokResep struct {
 	Satuan       string  `json:"satuan"`
 	Kategori     string  `json:"kategori"`
 	ImagePath    string  `json:"image_path"`
+	ImageURL     *string `json:"image_url"`
 	Kadaluarsa   string  `json:"tanggal_kadaluarsa"`
 	Kalori100g   float64 `json:"kalori_per_100g"`
 	Protein100g  float64 `json:"protein_per_100g"`
@@ -143,6 +144,17 @@ func ambilStokResep(ctx context.Context, userID string) ([]StokResep, error) {
 	return items, rows.Err()
 }
 
+// normGambarStokResep melengkapi image_url (dan image_path relatif) menjadi URL penuh.
+func normGambarStokResep(r *http.Request, items []StokResep) {
+	for i := range items {
+		p := items[i].ImagePath
+		if u := urlGambar(r, &p); u != nil {
+			items[i].ImageURL = u
+			items[i].ImagePath = *u
+		}
+	}
+}
+
 // Verifikasi token melalui Supabase Auth.
 // ID pengguna diambil dari respons Supabase, bukan dari request React.
 func verifikasiPengguna(r *http.Request) (string, error) {
@@ -212,6 +224,7 @@ func resepBahanHandler(w http.ResponseWriter, r *http.Request) {
 		errorResponse(w, http.StatusInternalServerError, "Gagal mengambil stok bahan")
 		return
 	}
+	normGambarStokResep(r, items)
 	kirimJSON(w, http.StatusOK, map[string]any{"items": items})
 }
 

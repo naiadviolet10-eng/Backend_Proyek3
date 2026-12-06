@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"html/template"
 	"math"
+	"net/http/httptest"
 	"strings"
 	"testing"
 )
@@ -314,5 +315,57 @@ func TestValidasiUsernameAdmin(t *testing.T) {
 		if validasiUsernameAdmin(buruk) {
 			t.Fatalf("username tidak valid %q lolos", buruk)
 		}
+	}
+}
+
+func TestURLGambarMenuDanStokResep(t *testing.T) {
+	t.Setenv("BASE_URL", "")
+	t.Setenv("APP_URL", "")
+
+	req := httptest.NewRequest("GET", "http://localhost:8080/api/menus", nil)
+	req.Host = "localhost:8080"
+
+	mURL := Menu{
+		ID:                3,
+		GambarURL:         "https://abc.supabase.co/storage/v1/object/public/Menu/menu3.jpg",
+		GambarContentType: "image/jpeg",
+	}
+	if !mURL.PunyaGambar() || mURL.SumberGambarAdmin() != mURL.GambarURL {
+		t.Fatalf("SumberGambarAdmin tidak memprioritaskan URL Supabase: %q", mURL.SumberGambarAdmin())
+	}
+	if got := urlGambarMenu(req, mURL); got == nil || *got != mURL.GambarURL {
+		t.Fatalf("urlGambarMenu salah untuk URL Supabase: %v", got)
+	}
+
+	mBytea := Menu{ID: 7, GambarContentType: "image/png"}
+	if !mBytea.PunyaGambar() || mBytea.SumberGambarAdmin() != "/menu/7/gambar" {
+		t.Fatalf("SumberGambarAdmin salah untuk BYTEA: %q", mBytea.SumberGambarAdmin())
+	}
+	if got := urlGambarMenu(req, mBytea); got == nil || *got != "http://localhost:8080/api/menus/7/gambar" {
+		t.Fatalf("urlGambarMenu salah untuk BYTEA fallback: %v", got)
+	}
+
+	mKosong := Menu{ID: 9}
+	if mKosong.PunyaGambar() || mKosong.SumberGambarAdmin() != "" {
+		t.Fatalf("menu tanpa gambar seharusnya kosong")
+	}
+	if got := urlGambarMenu(req, mKosong); got != nil {
+		t.Fatalf("urlGambarMenu seharusnya nil untuk menu tanpa gambar, dapat %q", *got)
+	}
+
+	items := []StokResep{
+		{ID: 1, ImagePath: "ingredients/bayam.png"},
+		{ID: 2, ImagePath: "https://abc.supabase.co/storage/v1/object/public/Bahan%20Pangan/telur.jpg"},
+		{ID: 3, ImagePath: ""},
+	}
+	normGambarStokResep(req, items)
+	if items[0].ImageURL == nil || *items[0].ImageURL != "http://localhost:8080/api/ingredients/image/bayam.png" {
+		t.Fatalf("normGambarStokResep gagal untuk path relatif: %+v", items[0])
+	}
+	if items[1].ImageURL == nil || *items[1].ImageURL != "https://abc.supabase.co/storage/v1/object/public/Bahan%20Pangan/telur.jpg" {
+		t.Fatalf("normGambarStokResep gagal untuk URL Supabase: %+v", items[1])
+	}
+	if items[2].ImageURL != nil {
+		t.Fatalf("normGambarStokResep seharusnya nil saat ImagePath kosong: %+v", items[2])
 	}
 }

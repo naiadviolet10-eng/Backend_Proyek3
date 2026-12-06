@@ -44,7 +44,8 @@ const kolomMenu = `
 	COALESCE(kalori,0), COALESCE(protein,0), COALESCE(lemak,0),
 	COALESCE(karbohidrat,0), COALESCE(zat_besi,0), COALESCE(seng,0),
 	COALESCE(vitamin_a,0), COALESCE(vitamin_c,0),
-	COALESCE(NULLIF(gambar_content_type,''), CASE WHEN COALESCE(octet_length(gambar), 0) > 0 THEN 'image/jpeg' ELSE '' END)
+	COALESCE(NULLIF(gambar_content_type,''), CASE WHEN COALESCE(octet_length(gambar), 0) > 0 THEN 'image/jpeg' ELSE '' END),
+	COALESCE(gambar_url,'')
 `
 
 func scanMenu(row interface{ Scan(...any) error }, m *Menu) error {
@@ -52,7 +53,7 @@ func scanMenu(row interface{ Scan(...any) error }, m *Menu) error {
 		&m.ID, &m.Nama, &m.Deskripsi, &m.Kelompok, &m.SasaranDetail, &m.Porsi,
 		&m.Kalori, &m.Protein, &m.Lemak, &m.Karbohidrat,
 		&m.ZatBesi, &m.Seng, &m.VitaminA, &m.VitaminC,
-		&m.GambarContentType,
+		&m.GambarContentType, &m.GambarURL,
 	)
 }
 
@@ -94,16 +95,16 @@ func dbTambahMenu(ctx context.Context, m Menu) error {
 			nama, deskripsi, kelompok, sasaran_detail, porsi,
 			kalori, protein, lemak, karbohidrat,
 			zat_besi, seng, vitamin_a, vitamin_c,
-			gambar, gambar_content_type
+			gambar, gambar_content_type, gambar_url
 		)
 		VALUES (
 			$1, $2, $3, NULLIF($4,''), $5,
-			$6, $7, $8, $9, $10, $11, $12, $13, $14, NULLIF($15,'')
+			$6, $7, $8, $9, $10, $11, $12, $13, $14, NULLIF($15,''), $16
 		)`,
 		m.Nama, m.Deskripsi, m.Kelompok, m.SasaranDetail, m.Porsi,
 		m.Kalori, m.Protein, m.Lemak, m.Karbohidrat,
 		m.ZatBesi, m.Seng, m.VitaminA, m.VitaminC,
-		m.Gambar, m.GambarContentType,
+		m.Gambar, m.GambarContentType, m.GambarURL,
 	)
 	return err
 }
@@ -125,12 +126,13 @@ func dbUbahMenu(ctx context.Context, m Menu) error {
 			vitamin_a=$12,
 			vitamin_c=$13,
 			gambar=COALESCE($14::bytea, gambar),
-			gambar_content_type=COALESCE(NULLIF($15, ''), gambar_content_type)
-		WHERE id=$16`,
+			gambar_content_type=COALESCE(NULLIF($15, ''), gambar_content_type),
+			gambar_url=COALESCE(NULLIF($16, ''), gambar_url)
+		WHERE id=$17`,
 		m.Nama, m.Deskripsi, m.Kelompok, m.SasaranDetail, m.Porsi,
 		m.Kalori, m.Protein, m.Lemak, m.Karbohidrat,
 		m.ZatBesi, m.Seng, m.VitaminA, m.VitaminC,
-		m.Gambar, m.GambarContentType, m.ID,
+		m.Gambar, m.GambarContentType, m.GambarURL, m.ID,
 	)
 	if err != nil {
 		return err

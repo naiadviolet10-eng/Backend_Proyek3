@@ -124,6 +124,25 @@ func tanggalValid(s string) bool {
 	return err == nil
 }
 
+// dasarURLPublik menyusun origin URL server dari BASE_URL / APP_URL atau host request.
+func dasarURLPublik(r *http.Request) string {
+	baseURL := strings.TrimRight(os.Getenv("BASE_URL"), "/")
+	if baseURL == "" {
+		baseURL = strings.TrimRight(os.Getenv("APP_URL"), "/")
+	}
+	if baseURL != "" {
+		return baseURL
+	}
+	skema := "http"
+	if r != nil && (r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https") {
+		skema = "https"
+	}
+	if r == nil || r.Host == "" {
+		return ""
+	}
+	return skema + "://" + r.Host
+}
+
 // urlGambar menyusun URL gambar bahan dari path relatif (mis. ingredients/x.jpg).
 // Mendukung environment variable BASE_URL / APP_URL serta deteksi otomatis proxy HTTPS.
 func urlGambar(r *http.Request, imagePath *string) *string {
@@ -135,23 +154,12 @@ func urlGambar(r *http.Request, imagePath *string) *string {
 		return &p
 	}
 	nama := path.Base(p)
-
-	// Periksa environment variable BASE_URL atau APP_URL jika dikonfigurasi saat deployment
-	baseURL := strings.TrimRight(os.Getenv("BASE_URL"), "/")
-	if baseURL == "" {
-		baseURL = strings.TrimRight(os.Getenv("APP_URL"), "/")
-	}
-	if baseURL != "" {
-		u := baseURL + "/api/ingredients/image/" + url.PathEscape(nama)
+	rel := "/api/ingredients/image/" + url.PathEscape(nama)
+	if base := dasarURLPublik(r); base != "" {
+		u := base + rel
 		return &u
 	}
-
-	skema := "http"
-	if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
-		skema = "https"
-	}
-	u := skema + "://" + r.Host + "/api/ingredients/image/" + url.PathEscape(nama)
-	return &u
+	return &rel
 }
 
 // angka membaca nilai numerik dari any (json / pgx) sebagai float64.

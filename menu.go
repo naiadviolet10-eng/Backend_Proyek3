@@ -3,7 +3,9 @@ package main
 import (
 	"fmt"
 	"io"
+	"log"
 	"net/http"
+	"os"
 	"sort"
 	"strconv"
 
@@ -56,6 +58,24 @@ type Menu struct {
 	VitaminC          float64     `json:"vitamin_c"`
 	Gambar            []byte      `json:"-"`
 	GambarContentType string      `json:"-"`
+	GambarURL         string      `json:"-"`
+	ImageURL          *string     `json:"image_url,omitempty"`
+}
+
+// PunyaGambar bernilai true bila menu memiliki URL Supabase atau data BYTEA.
+func (m Menu) PunyaGambar() bool {
+	return strings.TrimSpace(m.GambarURL) != "" || m.GambarContentType != ""
+}
+
+// SumberGambarAdmin mengembalikan URL gambar menu untuk template admin panel.
+func (m Menu) SumberGambarAdmin() string {
+	if u := strings.TrimSpace(m.GambarURL); u != "" {
+		return u
+	}
+	if m.GambarContentType != "" {
+		return fmt.Sprintf("/menu/%d/gambar", m.ID)
+	}
+	return ""
 }
 
 // MenuView mempertahankan bentuk data tampilan lama agar template menu
@@ -215,7 +235,7 @@ func bacaFormMenu(r *http.Request) (Menu, string) {
 
 	// Gambar opsional, maksimum 5 MB.
 	var gambar []byte
-	var gambarContentType string
+	var gambarContentType, gambarURL string
 	file, _, err := r.FormFile("gambar")
 	if err == nil {
 		defer file.Close()
@@ -234,6 +254,14 @@ func bacaFormMenu(r *http.Request) (Menu, string) {
 				return Menu{}, "Format gambar harus JPG, PNG, WEBP, atau GIF"
 			}
 			gambar = isi
+			if os.Getenv("SUPABASE_URL") != "" && os.Getenv("SUPABASE_SERVICE_KEY") != "" {
+				urlPublik, errUp := uploadGambarKeBucket(gambar, gambarContentType, bucketMenuSupabase)
+				if errUp != nil {
+					log.Printf("[Menu] Upload ke Supabase bucket %q gagal (fallback BYTEA DB): %v", bucketMenuSupabase, errUp)
+				} else {
+					gambarURL = urlPublik
+				}
+			}
 		}
 	} else if err != http.ErrMissingFile {
 		return Menu{}, "Gagal menerima gambar: " + err.Error()
@@ -255,6 +283,7 @@ func bacaFormMenu(r *http.Request) (Menu, string) {
 		VitaminC:          vitaminC,
 		Gambar:            gambar,
 		GambarContentType: gambarContentType,
+		GambarURL:         gambarURL,
 	}, ""
 }
 
@@ -346,6 +375,7 @@ func menuHarianAPI(w http.ResponseWriter, r *http.Request) {
 	hasil := make([]MenuHarianItem, 0, 3)
 	for i, m := range terpilih {
 		view := hitungMenu(m, nil, nil)
+		view.ImageURL = urlGambarMenu(r, m)
 		view.Resep = make([]ResepRingkas, 0)
 		hasil = append(hasil, MenuHarianItem{
 			WaktuMakan: waktuMakan[i],
@@ -424,6 +454,7 @@ func tambahMenuPage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err := dbTambahMenu(r.Context(), m); err != nil {
+			hapusFileGambar(m.GambarURL)
 			galat(w, "Gagal menyimpan menu", err)
 			return
 		}
@@ -493,6 +524,10 @@ func gambarMenu(w http.ResponseWriter, r *http.Request, id int) {
 		return
 	}
 	if len(gambar) == 0 {
+		if m, errMenu := dbMenuByID(r.Context(), id); errMenu == nil && strings.TrimSpace(m.GambarURL) != "" {
+			http.Redirect(w, r, m.GambarURL, http.StatusTemporaryRedirect)
+			return
+		}
 		http.NotFound(w, r)
 		return
 	}
@@ -536,13 +571,23 @@ func editMenu(w http.ResponseWriter, r *http.Request, id int) {
 			return
 		}
 		baru.ID = id
+		var lama Menu
+		if baru.GambarURL != "" {
+			lama, _ = dbMenuByID(r.Context(), id)
+		}
 		if err := dbUbahMenu(r.Context(), baru); err != nil {
+			if baru.GambarURL != "" {
+				hapusFileGambar(baru.GambarURL)
+			}
 			if tidakAda(err) {
 				http.NotFound(w, r)
 				return
 			}
 			galat(w, "Gagal menyimpan perubahan menu", err)
 			return
+		}
+		if baru.GambarURL != "" && lama.GambarURL != "" && lama.GambarURL != baru.GambarURL {
+			hapusFileGambar(lama.GambarURL)
 		}
 		catatAktivitas(r.Context(), "menu", "ubah", baru.Nama)
 		http.Redirect(w, r, "/menu?kelompok="+baru.Kelompok, http.StatusSeeOther)
@@ -576,6 +621,7 @@ func hapusMenu(w http.ResponseWriter, r *http.Request, id int) {
 		galat(w, "Gagal menghapus menu", err)
 		return
 	}
+	hapusFileGambar(lama.GambarURL)
 	catatAktivitas(r.Context(), "menu", "hapus", lama.Nama)
 	http.Redirect(w, r, "/menu", http.StatusSeeOther)
 }

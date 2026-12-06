@@ -40,10 +40,28 @@ type menuJSON struct {
 	Kelompok      string                 `json:"kelompok"`
 	SasaranDetail string                 `json:"sasaran_detail"`
 	Porsi         int                    `json:"porsi"`
+	ImageURL      *string                `json:"image_url"`
 	Bahan         []menuBahanJSON        `json:"bahan"`
 	GiziTotal     menuGiziJSON           `json:"gizi_total"`
 	GiziPerPorsi  menuGiziJSON           `json:"gizi_per_porsi"`
 	Resep         []menuResepRingkasJSON `json:"resep"`
+}
+
+// urlGambarMenu mengembalikan URL publik gambar menu (prioritas URL Supabase Storage,
+// fallback ke endpoint /api/menus/{id}/gambar bila masih tersimpan sebagai BYTEA).
+func urlGambarMenu(r *http.Request, m Menu) *string {
+	if u := strings.TrimSpace(m.GambarURL); u != "" {
+		return &u
+	}
+	if m.GambarContentType == "" || m.ID <= 0 {
+		return nil
+	}
+	rel := "/api/menus/" + strconv.Itoa(m.ID) + "/gambar"
+	if base := dasarURLPublik(r); base != "" {
+		u := base + rel
+		return &u
+	}
+	return &rel
 }
 
 func konversiGiziMenu(g Gizi) menuGiziJSON {
@@ -59,7 +77,7 @@ func konversiGiziMenu(g Gizi) menuGiziJSON {
 	}
 }
 
-func bangunMenuJSON(mv MenuView, isi []BahanMenu) menuJSON {
+func bangunMenuJSON(r *http.Request, mv MenuView, isi []BahanMenu) menuJSON {
 	bahanList := make([]menuBahanJSON, 0, len(mv.Bahan))
 	for i, b := range mv.Bahan {
 		bahanID := 0
@@ -89,6 +107,7 @@ func bangunMenuJSON(mv MenuView, isi []BahanMenu) menuJSON {
 		Kelompok:      mv.Kelompok,
 		SasaranDetail: mv.SasaranDetail,
 		Porsi:         mv.Porsi,
+		ImageURL:      urlGambarMenu(r, mv.Menu),
 		Bahan:         bahanList,
 		GiziTotal:     konversiGiziMenu(mv.Total),
 		GiziPerPorsi:  konversiGiziMenu(mv.PerPorsi),
@@ -138,7 +157,7 @@ func apiDaftarMenu(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		mv := hitungMenu(m, peta, perMenu[m.ID])
-		hasil = append(hasil, bangunMenuJSON(mv, m.Isi))
+		hasil = append(hasil, bangunMenuJSON(r, mv, m.Isi))
 	}
 
 	kirimData(w, hasil)
@@ -178,5 +197,16 @@ func apiDetailMenu(w http.ResponseWriter, r *http.Request) {
 	}
 
 	mv := hitungMenu(m, petaBahan(bahan), perMenu[m.ID])
-	kirimData(w, bangunMenuJSON(mv, m.Isi))
+	kirimData(w, bangunMenuJSON(r, mv, m.Isi))
+}
+
+// GET /api/menus/{id}/gambar atau /api/menu/{id}/gambar
+// Endpoint publik untuk menampilkan gambar menu ke frontend.
+func apiGambarMenu(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.Atoi(r.PathValue("id"))
+	if err != nil || id <= 0 {
+		http.NotFound(w, r)
+		return
+	}
+	gambarMenu(w, r, id)
 }

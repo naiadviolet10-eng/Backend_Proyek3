@@ -114,10 +114,12 @@ func apiGambarBahan(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	lokasi := filepath.Join("static", "ingredients", file)
-	if _, err := os.Stat(lokasi); err != nil {
-		http.NotFound(w, r)
-		return
+	for _, dir := range []string{filepath.Join("static", "ingredients"), folderGambar} {
+		lokasi := filepath.Join(dir, file)
+		if info, err := os.Stat(lokasi); err == nil && !info.IsDir() {
+			http.ServeFile(w, r, lokasi)
+			return
+		}
 	}
-	http.ServeFile(w, r, lokasi)
+	http.NotFound(w, r)
 }

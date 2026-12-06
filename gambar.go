@@ -16,10 +16,11 @@ import (
 )
 
 const (
-	folderGambar   = "static/uploads/bahan"   // lokasi file lokal (dev)
-	prefixGambar   = "/static/uploads/bahan/" // prefix URL lokal
-	bucketSupabase = "Bahan Pangan"           // nama bucket di Supabase Storage
-	maksGambar     = 2 << 20                  // 2 MB
+	folderGambar       = "static/uploads/bahan"   // lokasi file lokal (dev)
+	prefixGambar       = "/static/uploads/bahan/" // prefix URL lokal
+	bucketSupabase     = "Bahan Pangan"           // nama bucket bahan di Supabase Storage
+	bucketMenuSupabase = "Menu"                   // nama bucket menu di Supabase Storage
+	maksGambar         = 2 << 20                  // 2 MB
 )
 
 // Jenis file yang diizinkan (dicek dari isi file, bukan dari nama)
@@ -66,10 +67,10 @@ func bacaIsiFile(file io.ReadSeeker, header int64) ([]byte, string, error) {
 // UPLOAD KE SUPABASE STORAGE
 // =====================================================================
 
-// uploadKeSupabase mengunggah data gambar ke Supabase Storage bucket "Bahan Pangan"
+// uploadKeBucketSupabase mengunggah data gambar ke bucket Supabase Storage tertentu
 // dan mengembalikan URL publik permanen.
 // Membutuhkan env: SUPABASE_URL dan SUPABASE_SERVICE_KEY.
-func uploadKeSupabase(data []byte, nama, mimeType string) (string, error) {
+func uploadKeBucketSupabase(bucket string, data []byte, nama, mimeType string) (string, error) {
 	supabaseURL := strings.TrimRight(os.Getenv("SUPABASE_URL"), "/")
 	serviceKey := os.Getenv("SUPABASE_SERVICE_KEY")
 	if supabaseURL == "" || serviceKey == "" {
@@ -77,7 +78,7 @@ func uploadKeSupabase(data []byte, nama, mimeType string) (string, error) {
 	}
 
 	// URL-encode nama bucket agar spasi dan karakter khusus aman di URL
-	bucketEnc := url.PathEscape(bucketSupabase)
+	bucketEnc := url.PathEscape(bucket)
 	namaEnc := url.PathEscape(nama)
 
 	uploadURL := fmt.Sprintf("%s/storage/v1/object/%s/%s", supabaseURL, bucketEnc, namaEnc)
@@ -101,12 +102,34 @@ func uploadKeSupabase(data []byte, nama, mimeType string) (string, error) {
 		return "", fmt.Errorf("Supabase Storage error %d: %s", resp.StatusCode, string(body))
 	}
 
-	// URL publik permanen — gunakan nama asli (tidak di-encode) agar bisa diakses browser
+	// URL publik permanen
 	publicURL := fmt.Sprintf("%s/storage/v1/object/public/%s/%s", supabaseURL, bucketEnc, namaEnc)
 	return publicURL, nil
 }
 
-// hapusFromSupabase menghapus file dari Supabase Storage.
+// uploadKeSupabase mengunggah gambar bahan pangan ke bucket default.
+func uploadKeSupabase(data []byte, nama, mimeType string) (string, error) {
+	return uploadKeBucketSupabase(bucketSupabase, data, nama, mimeType)
+}
+
+// uploadGambarKeBucket mengunggah byte gambar tervalidasi ke bucket Supabase Storage
+// dengan nama file acak sesuai mimeType-nya.
+func uploadGambarKeBucket(data []byte, mimeType, bucket string) (string, error) {
+	if len(data) == 0 {
+		return "", nil
+	}
+	ext, ok := ekstensiGambar[mimeType]
+	if !ok {
+		return "", errors.New("Format gambar harus JPG, PNG, WEBP, atau GIF")
+	}
+	nama, err := namaAcak(ext)
+	if err != nil {
+		return "", err
+	}
+	return uploadKeBucketSupabase(bucket, data, nama, mimeType)
+}
+
+// hapusFromSupabase menghapus file dari Supabase Storage (mendukung berbagai bucket).
 func hapusFromSupabase(publicURL string) {
 	supabaseURL := strings.TrimRight(os.Getenv("SUPABASE_URL"), "/")
 	serviceKey := os.Getenv("SUPABASE_SERVICE_KEY")
@@ -114,16 +137,17 @@ func hapusFromSupabase(publicURL string) {
 		return
 	}
 
-	bucketEnc := url.PathEscape(bucketSupabase)
-
-	// Ambil nama file dari URL
-	prefix := fmt.Sprintf("%s/storage/v1/object/public/%s/", supabaseURL, bucketEnc)
+	prefix := supabaseURL + "/storage/v1/object/public/"
 	if !strings.HasPrefix(publicURL, prefix) {
 		return
 	}
-	nama := strings.TrimPrefix(publicURL, prefix)
+	sisa := strings.TrimPrefix(publicURL, prefix)
+	bagian := strings.SplitN(sisa, "/", 2)
+	if len(bagian) != 2 || bagian[0] == "" || bagian[1] == "" {
+		return
+	}
 
-	deleteURL := fmt.Sprintf("%s/storage/v1/object/%s/%s", supabaseURL, bucketEnc, nama)
+	deleteURL := fmt.Sprintf("%s/storage/v1/object/%s/%s", supabaseURL, bagian[0], bagian[1])
 	req, err := http.NewRequest(http.MethodDelete, deleteURL, nil)
 	if err != nil {
 		log.Println("Gagal membuat request hapus gambar Supabase:", err)

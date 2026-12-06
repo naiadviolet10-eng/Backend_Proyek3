@@ -191,6 +191,8 @@ func jalankanMigrasi(ctx context.Context) {
 
 		// Harga rata-rata per kg (opsional) untuk estimasi penghematan di Monitoring
 		`ALTER TABLE ingredients_master ADD COLUMN IF NOT EXISTS harga_per_kg numeric(12,2) NOT NULL DEFAULT 0`,
+		// URL publik gambar menu (Supabase Storage bucket "Menu"), melengkapi kolom BYTEA yang sudah ada
+		`ALTER TABLE menu ADD COLUMN IF NOT EXISTS gambar_url text NOT NULL DEFAULT ''`,
 
 		// Catatan bahan pangan yang terbuang / kadaluarsa sebelum dihapus dari stok
 		`CREATE TABLE IF NOT EXISTS waste_log (

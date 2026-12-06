@@ -172,6 +172,7 @@ func apiRacikBahan(w http.ResponseWriter, r *http.Request) {
 		kirimPesan(w, http.StatusInternalServerError, "Gagal mengambil daftar stok bahan pangan")
 		return
 	}
+	normGambarStokResep(r, items)
 
 	kirimDataPesan(w, http.StatusOK, "Daftar bahan stok berhasil dimuat", map[string]any{
 		"items": items,
