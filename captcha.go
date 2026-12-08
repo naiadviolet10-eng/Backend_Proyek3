@@ -20,8 +20,8 @@ type captchaResponse struct {
 	ErrorCodes  []string `json:"error-codes"`
 }
 
-// VerifyCaptcha memverifikasi token Google reCAPTCHA v2.
-func VerifyCaptcha(token string) error {
+// verifyCaptcha memverifikasi token Google reCAPTCHA v2.
+func verifyCaptcha(token string) error {
 	if strings.TrimSpace(token) == "" {
 		return errors.New("token CAPTCHA kosong")
 	}
@@ -90,7 +90,7 @@ func verifyCaptchaHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := VerifyCaptcha(request.Token); err != nil {
+	if err := verifyCaptcha(request.Token); err != nil {
 		w.WriteHeader(http.StatusUnauthorized)
 		json.NewEncoder(w).Encode(map[string]interface{}{
 			"success": false,
