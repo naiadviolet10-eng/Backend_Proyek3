@@ -76,23 +76,38 @@ func verifyCaptcha(token string) error {
 // verifyCaptchaHandler menangani endpoint POST /api/auth/verify-captcha untuk frontend React.
 func verifyCaptchaHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
+	r.Body = http.MaxBytesReader(w, r.Body, maksBacaBody)
 
 	var request struct {
-		Token string `json:"token"`
+		Token              string `json:"token"`
+		CaptchaToken       string `json:"captchaToken"`
+		RecaptchaToken     string `json:"recaptchaToken"`
+		GRecaptchaResponse string `json:"g-recaptcha-response"`
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]any{
 			"success": false,
 			"message": "Request tidak valid",
 		})
 		return
 	}
 
-	if err := verifyCaptcha(request.Token); err != nil {
+	token := strings.TrimSpace(request.Token)
+	if token == "" {
+		token = strings.TrimSpace(request.CaptchaToken)
+	}
+	if token == "" {
+		token = strings.TrimSpace(request.RecaptchaToken)
+	}
+	if token == "" {
+		token = strings.TrimSpace(request.GRecaptchaResponse)
+	}
+
+	if err := verifyCaptcha(token); err != nil {
 		w.WriteHeader(http.StatusUnauthorized)
-		json.NewEncoder(w).Encode(map[string]interface{}{
+		_ = json.NewEncoder(w).Encode(map[string]any{
 			"success": false,
 			"message": err.Error(),
 		})
@@ -100,7 +115,7 @@ func verifyCaptchaHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]any{
 		"success": true,
 		"message": "CAPTCHA berhasil diverifikasi",
 	})

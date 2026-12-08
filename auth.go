@@ -47,6 +47,22 @@ func simpanSesiCookie(w http.ResponseWriter, r *http.Request, sess *sessions.Ses
 	return sess.Save(r, w)
 }
 
+// renderLogin menampilkan halaman login admin beserta SiteKey reCAPTCHA bila dikonfigurasi.
+func renderLogin(w http.ResponseWriter, tmpl *template.Template, status int, pesanError, email string) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if status != 0 && status != http.StatusOK {
+		w.WriteHeader(status)
+	}
+	data := map[string]string{
+		"Error":   pesanError,
+		"Email":   email,
+		"SiteKey": strings.TrimSpace(os.Getenv("RECAPTCHA_SITE_KEY")),
+	}
+	if err := tmpl.Execute(w, data); err != nil {
+		log.Printf("ERROR execute template login: %v", err)
+	}
+}
+
 func loginHandler(w http.ResponseWriter, r *http.Request) {
 	tmpl, err := template.ParseFiles("templates/login.html")
 	if err != nil {
@@ -56,10 +72,7 @@ func loginHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if r.Method == http.MethodGet {
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		if err := tmpl.Execute(w, map[string]string{}); err != nil {
-			log.Printf("ERROR execute template login: %v", err)
-		}
+		renderLogin(w, tmpl, http.StatusOK, "", "")
 		return
 	}
 
@@ -81,13 +94,7 @@ func loginHandler(w http.ResponseWriter, r *http.Request) {
 	// Pemeriksaan rate limiting.
 	if pembatasLogin.terkunci(ip) {
 		log.Printf("KEAMANAN: login dibatasi (rate limit) untuk IP %s", ip)
-
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.WriteHeader(http.StatusTooManyRequests)
-
-		tmpl.Execute(w, map[string]string{
-			"Error": "Terlalu banyak percobaan login gagal. Coba lagi dalam beberapa menit.",
-		})
+		renderLogin(w, tmpl, http.StatusTooManyRequests, "Terlalu banyak percobaan login gagal. Coba lagi dalam beberapa menit.", "")
 		return
 	}
 
@@ -96,48 +103,28 @@ func loginHandler(w http.ResponseWriter, r *http.Request) {
 	password := r.FormValue("password")
 
 	if username == "" || password == "" {
-		tmpl.Execute(w, map[string]string{
-			"Error": "Username dan password wajib diisi",
-			"Email": username,
-		})
+		renderLogin(w, tmpl, http.StatusBadRequest, "Username dan password wajib diisi", username)
 		return
 	}
 
 	// ==================================================
-	// GOOGLE RECAPTCHA V2 CHECKBOX
+	// GOOGLE RECAPTCHA V2 CHECKBOX (AKTIF SAAT SITE_KEY & SECRET_KEY TERISI)
 	// ==================================================
-
-	// Mengambil token CAPTCHA dari form frontend.
+	siteKey := strings.TrimSpace(os.Getenv("RECAPTCHA_SITE_KEY"))
+	secretKey := strings.TrimSpace(os.Getenv("RECAPTCHA_SECRET_KEY"))
 	captchaToken := strings.TrimSpace(r.FormValue("g-recaptcha-response"))
-
-	// Mendukung alias captchaToken jika frontend menggunakannya.
 	if captchaToken == "" {
 		captchaToken = strings.TrimSpace(r.FormValue("captchaToken"))
 	}
 
-	// Verifikasi token ke server Google.
-	if err := verifyCaptcha(captchaToken); err != nil {
-		log.Printf(
-			"CAPTCHA GAGAL | IP: %s | Error: %v",
-			ip,
-			err,
-		)
-
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.WriteHeader(http.StatusBadRequest)
-
-		if execErr := tmpl.Execute(w, map[string]string{
-			"Error": "Verifikasi CAPTCHA gagal atau kedaluwarsa. Silakan centang CAPTCHA kembali.",
-			"Email": username,
-		}); execErr != nil {
-			log.Printf("ERROR execute template login setelah CAPTCHA gagal: %v", execErr)
+	if (siteKey != "" && secretKey != "") || captchaToken != "" {
+		if err := verifyCaptcha(captchaToken); err != nil {
+			log.Printf("CAPTCHA GAGAL | IP: %s | Error: %v", ip, err)
+			renderLogin(w, tmpl, http.StatusBadRequest, "Verifikasi CAPTCHA gagal atau kedaluwarsa. Silakan centang CAPTCHA kembali.", username)
+			return
 		}
-
-		return
+		log.Printf("CAPTCHA BERHASIL | IP: %s", ip)
 	}
-
-	// Log ini hanya muncul jika Google mengembalikan success: true.
-	log.Printf("CAPTCHA BERHASIL | IP: %s", ip)
 
 	// ==================================================
 	// VERIFIKASI KREDENSIAL ADMIN
@@ -153,13 +140,8 @@ func loginHandler(w http.ResponseWriter, r *http.Request) {
 
 	if err != nil || bcrypt.CompareHashAndPassword([]byte(passwordHash), []byte(password)) != nil {
 		pembatasLogin.catat(ip)
-
 		log.Printf("LOGIN GAGAL | User: %q | IP: %s", username, ip)
-
-		tmpl.Execute(w, map[string]string{
-			"Error": "Username atau password salah",
-			"Email": username,
-		})
+		renderLogin(w, tmpl, http.StatusUnauthorized, "Username atau password salah", username)
 		return
 	}
 

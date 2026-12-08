@@ -489,4 +489,41 @@ func TestKeamananHeaderCSRFHTTPSDanRateLimit(t *testing.T) {
 	if recFEMenuImg.Code != http.StatusOK || recFEMenuImg.Header().Get("Access-Control-Allow-Origin") != "https://web-fe.example" {
 		t.Fatalf("endpoint gambar menu lintas origin untuk FE gagal: code=%d allow-origin=%q", recFEMenuImg.Code, recFEMenuImg.Header().Get("Access-Control-Allow-Origin"))
 	}
+
+	// 8. Preflight & CORS untuk endpoint reCAPTCHA frontend
+	reqCaptchaOpt := httptest.NewRequest(http.MethodOptions, "/api/auth/verify-captcha", nil)
+	reqCaptchaOpt.Header.Set("Origin", "http://localhost:5173")
+	recCaptchaOpt := httptest.NewRecorder()
+	fullChain.ServeHTTP(recCaptchaOpt, reqCaptchaOpt)
+	if recCaptchaOpt.Code != http.StatusNoContent ||
+		recCaptchaOpt.Header().Get("Access-Control-Allow-Origin") != "http://localhost:5173" ||
+		recCaptchaOpt.Header().Get("Access-Control-Allow-Credentials") != "true" {
+		t.Fatalf("preflight CORS /api/auth/verify-captcha gagal: code=%d headers=%+v", recCaptchaOpt.Code, recCaptchaOpt.Header())
+	}
+
+	// 9. Pastikan verifyCaptchaHandler merespons 401 untuk token kosong dan template login.html merender SiteKey
+	t.Setenv("RECAPTCHA_SECRET_KEY", "dummy-secret")
+	reqCaptchaPost := httptest.NewRequest(http.MethodPost, "/api/auth/verify-captcha", strings.NewReader(`{"captchaToken":"   "}`))
+	reqCaptchaPost.Header.Set("Content-Type", "application/json")
+	reqCaptchaPost.Header.Set("Origin", "http://localhost:5173")
+	recCaptchaPost := httptest.NewRecorder()
+	securityHeaders(enableCORS(http.HandlerFunc(verifyCaptchaHandler))).ServeHTTP(recCaptchaPost, reqCaptchaPost)
+	if recCaptchaPost.Code != http.StatusUnauthorized ||
+		recCaptchaPost.Header().Get("Access-Control-Allow-Credentials") != "true" {
+		t.Fatalf("verifyCaptchaHandler seharusnya membalas 401 dengan header CORS: code=%d body=%s", recCaptchaPost.Code, recCaptchaPost.Body.String())
+	}
+
+	tmplLogin, err := template.ParseFiles("templates/login.html")
+	if err != nil {
+		t.Fatalf("parse login.html: %v", err)
+	}
+	var bufLogin bytes.Buffer
+	if err := tmplLogin.Execute(&bufLogin, map[string]string{
+		"SiteKey": "site-key-test",
+	}); err != nil {
+		t.Fatalf("execute login.html: %v", err)
+	}
+	if !strings.Contains(bufLogin.String(), `data-sitekey="site-key-test"`) || !strings.Contains(bufLogin.String(), "recaptcha/api.js") {
+		t.Fatalf("login.html tidak merender widget reCAPTCHA saat SiteKey tersedia")
+	}
 }
