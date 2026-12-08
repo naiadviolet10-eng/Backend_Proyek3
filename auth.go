@@ -1,3 +1,4 @@
+
 package main
 
 import (
@@ -31,7 +32,7 @@ var store = sessions.NewCookieStore(ambilSessionKey())
 func init() {
 	store.Options = &sessions.Options{
 		Path:     "/",
-		MaxAge:   60 * 60 * 3, // login berlaku 3 jam
+		MaxAge:   60 * 60 * 3,
 		HttpOnly: true,
 		Secure:   apakahHTTPS(nil),
 		SameSite: http.SameSiteLaxMode,
@@ -56,22 +57,41 @@ func loginHandler(w http.ResponseWriter, r *http.Request) {
 
 	if r.Method == http.MethodGet {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		tmpl.Execute(w, map[string]string{})
+		if err := tmpl.Execute(w, map[string]string{}); err != nil {
+			log.Printf("ERROR execute template login: %v", err)
+		}
+		return
+	}
+
+	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", http.MethodGet+", "+http.MethodPost)
+		http.Error(w, "Method tidak diizinkan", http.StatusMethodNotAllowed)
+		return
+	}
+
+	// Batasi ukuran form agar endpoint login tidak menerima body tanpa batas.
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "Form login tidak valid atau terlalu besar", http.StatusBadRequest)
 		return
 	}
 
 	ip := ambilIPKlien(r)
+
+	// Pemeriksaan rate limiting.
 	if pembatasLogin.terkunci(ip) {
 		log.Printf("KEAMANAN: login dibatasi (rate limit) untuk IP %s", ip)
+
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.WriteHeader(http.StatusTooManyRequests)
+
 		tmpl.Execute(w, map[string]string{
 			"Error": "Terlalu banyak percobaan login gagal. Coba lagi dalam beberapa menit.",
 		})
 		return
 	}
 
-	// Spasi di awal/akhir dibuang, huruf besar/kecil username diabaikan
+	// Spasi di awal/akhir dibuang, huruf besar/kecil username diabaikan.
 	username := strings.ToLower(strings.TrimSpace(r.FormValue("email")))
 	password := r.FormValue("password")
 
@@ -83,8 +103,48 @@ func loginHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Verifikasi kredensial admin dari database (tabel public.admin_users)
+	// ==================================================
+	// GOOGLE RECAPTCHA V2 CHECKBOX
+	// ==================================================
+
+	// Mengambil token CAPTCHA dari form frontend.
+	captchaToken := strings.TrimSpace(r.FormValue("g-recaptcha-response"))
+
+	// Mendukung alias captchaToken jika frontend menggunakannya.
+	if captchaToken == "" {
+		captchaToken = strings.TrimSpace(r.FormValue("captchaToken"))
+	}
+
+	// Verifikasi token ke server Google.
+	if err := verifyCaptcha(captchaToken); err != nil {
+		log.Printf(
+			"CAPTCHA GAGAL | IP: %s | Error: %v",
+			ip,
+			err,
+		)
+
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(http.StatusBadRequest)
+
+		if execErr := tmpl.Execute(w, map[string]string{
+			"Error": "Verifikasi CAPTCHA gagal atau kedaluwarsa. Silakan centang CAPTCHA kembali.",
+			"Email": username,
+		}); execErr != nil {
+			log.Printf("ERROR execute template login setelah CAPTCHA gagal: %v", execErr)
+		}
+
+		return
+	}
+
+	// Log ini hanya muncul jika Google mengembalikan success: true.
+	log.Printf("CAPTCHA BERHASIL | IP: %s", ip)
+
+	// ==================================================
+	// VERIFIKASI KREDENSIAL ADMIN
+	// ==================================================
+
 	var passwordHash string
+
 	err = db.QueryRow(r.Context(), `
 		SELECT password_hash
 		FROM public.admin_users
@@ -93,7 +153,9 @@ func loginHandler(w http.ResponseWriter, r *http.Request) {
 
 	if err != nil || bcrypt.CompareHashAndPassword([]byte(passwordHash), []byte(password)) != nil {
 		pembatasLogin.catat(ip)
-		log.Printf("login gagal untuk user %q dari IP %s", username, ip)
+
+		log.Printf("LOGIN GAGAL | User: %q | IP: %s", username, ip)
+
 		tmpl.Execute(w, map[string]string{
 			"Error": "Username atau password salah",
 			"Email": username,
@@ -101,36 +163,47 @@ func loginHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Login berhasil, reset penghitung percobaan gagal.
 	pembatasLogin.reset(ip)
+
+	// Membuat session admin.
 	sess, _ := store.Get(r, "session")
 	sess.Values["username"] = username
+
 	if err := simpanSesiCookie(w, r, sess); err != nil {
-		log.Printf("gagal menyimpan session: %v", err)
+		log.Printf("GAGAL MENYIMPAN SESSION: %v", err)
 		http.Error(w, "Gagal menyimpan sesi login", http.StatusInternalServerError)
 		return
 	}
+
+	log.Printf("LOGIN BERHASIL | User: %s | IP: %s", username, ip)
 
 	http.Redirect(w, r, "/dashboard", http.StatusSeeOther)
 }
 
 func logoutHandler(w http.ResponseWriter, r *http.Request) {
 	sess, _ := store.Get(r, "session")
+
 	opsi := *store.Options
 	opsi.MaxAge = -1
 	opsi.Secure = apakahHTTPS(r)
+
 	sess.Options = &opsi
 	_ = sess.Save(r, w)
+
 	http.Redirect(w, r, "/login", http.StatusSeeOther)
 }
 
-// Halaman yang dibungkus fungsi ini wajib login
+// Halaman yang dibungkus fungsi ini wajib login.
 func requireLogin(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		sess, _ := store.Get(r, "session")
+
 		if sess.Values["username"] == nil {
 			http.Redirect(w, r, "/login", http.StatusSeeOther)
 			return
 		}
+
 		next(w, r)
 	}
 }
@@ -163,27 +236,33 @@ func validasiUsernameAdmin(u string) bool {
 	if len(u) < 3 || len(u) > 40 {
 		return false
 	}
+
 	for _, r := range u {
 		isLower := r >= 'a' && r <= 'z'
 		isDigit := r >= '0' && r <= '9'
+
 		if !isLower && !isDigit && r != '.' && r != '_' && r != '-' {
 			return false
 		}
 	}
+
 	return true
 }
 
 func ambilInfoAdmin(ctx context.Context, username string) infoAdmin {
 	nama := "Admin"
+
 	if strings.TrimSpace(username) != "" {
 		nama = username
 	}
+
 	info := infoAdmin{
 		Username: username,
 		Nama:     nama,
 		Inisial:  inisialNama(nama),
 		Peran:    "Administrator",
 	}
+
 	if db == nil || strings.TrimSpace(username) == "" {
 		return info
 	}
@@ -191,15 +270,25 @@ func ambilInfoAdmin(ctx context.Context, username string) infoAdmin {
 	var dbNama, dbUser, dbRole string
 	var adaFoto bool
 	var createdAt, updatedAt time.Time
+
 	err := db.QueryRow(ctx, `
 		SELECT COALESCE(NULLIF(BTRIM(nama),''), username),
 		       username,
 		       COALESCE(NULLIF(BTRIM(role),''), 'admin'),
 		       (foto_data IS NOT NULL AND octet_length(foto_data) > 0 AND COALESCE(foto_content_type,'') <> ''),
-		       created_at, updated_at
+		       created_at,
+		       updated_at
 		FROM public.admin_users
 		WHERE LOWER(username) = $1
-	`, strings.ToLower(username)).Scan(&dbNama, &dbUser, &dbRole, &adaFoto, &createdAt, &updatedAt)
+	`, strings.ToLower(username)).Scan(
+		&dbNama,
+		&dbUser,
+		&dbRole,
+		&adaFoto,
+		&createdAt,
+		&updatedAt,
+	)
+
 	if err != nil {
 		return info
 	}
@@ -207,21 +296,27 @@ func ambilInfoAdmin(ctx context.Context, username string) infoAdmin {
 	if dbUser != "" {
 		info.Username = dbUser
 	}
+
 	if dbNama != "" {
 		info.Nama = dbNama
 	}
+
 	info.Inisial = inisialNama(info.Nama)
+
 	if strings.EqualFold(dbRole, "admin") {
 		info.Peran = "Administrator"
 	} else if dbRole != "" {
 		info.Peran = strings.ToUpper(dbRole[:1]) + dbRole[1:]
 	}
+
 	info.AdaFoto = adaFoto
 	info.CreatedAt = createdAt
 	info.UpdatedAt = updatedAt
+
 	if !updatedAt.IsZero() {
 		info.FotoVer = updatedAt.Unix()
 	}
+
 	return info
 }
 
@@ -229,9 +324,11 @@ func formatWaktuWIB(t time.Time) string {
 	if t.IsZero() {
 		return "-"
 	}
+
 	if loc, err := time.LoadLocation("Asia/Jakarta"); err == nil {
 		t = t.In(loc)
 	}
+
 	return t.Format("02 Jan 2006, 15:04 WIB")
 }
 
@@ -242,15 +339,19 @@ func profilFotoHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Method tidak diizinkan", http.StatusMethodNotAllowed)
 		return
 	}
+
 	sess, _ := store.Get(r, "session")
 	username, _ := sess.Values["username"].(string)
 
 	var foto []byte
 	var contentType string
+
 	err := db.QueryRow(r.Context(), `
 		SELECT foto_data, COALESCE(foto_content_type, '')
 		FROM public.admin_users
-		WHERE LOWER(username) = $1`, strings.ToLower(username)).Scan(&foto, &contentType)
+		WHERE LOWER(username) = $1
+	`, strings.ToLower(username)).Scan(&foto, &contentType)
+
 	if err != nil || len(foto) == 0 || contentType == "" {
 		http.NotFound(w, r)
 		return
@@ -259,6 +360,7 @@ func profilFotoHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Cache-Control", "private, max-age=300")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
+
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(foto)
 }
@@ -266,26 +368,31 @@ func profilFotoHandler(w http.ResponseWriter, r *http.Request) {
 // bacaUploadFotoProfil membaca file foto opsional (maks 2 MB) dari form profil.
 func bacaUploadFotoProfil(r *http.Request) ([]byte, string, error) {
 	file, header, err := r.FormFile("foto")
+
 	if err != nil {
 		if errors.Is(err, http.ErrMissingFile) {
 			return nil, "", nil
 		}
 		return nil, "", err
 	}
+
 	defer file.Close()
 
 	if header.Size > maksGambar {
 		return nil, "", errors.New("Ukuran foto profil maksimal 2 MB")
 	}
+
 	data, _, err := bacaIsiFile(file, header.Size)
 	if err != nil {
 		return nil, "", err
 	}
+
 	mimeType := http.DetectContentType(data[:min512(data)])
+
 	return data, mimeType, nil
 }
 
-// Halaman profil: menampilkan detail akun admin serta form ubah profil, foto & password
+// Halaman profil: menampilkan detail akun admin serta form ubah profil, foto & password.
 func profilPage(w http.ResponseWriter, r *http.Request) {
 	sess, _ := store.Get(r, "session")
 	username, _ := sess.Values["username"].(string)
@@ -294,8 +401,10 @@ func profilPage(w http.ResponseWriter, r *http.Request) {
 
 	if r.Method == http.MethodPost {
 		r.Body = http.MaxBytesReader(w, r.Body, 4<<20)
+
 		ct := r.Header.Get("Content-Type")
 		var parseErr error
+
 		if strings.Contains(ct, "multipart/form-data") {
 			parseErr = r.ParseMultipartForm(4 << 20)
 		} else {
@@ -306,60 +415,92 @@ func profilPage(w http.ResponseWriter, r *http.Request) {
 			pesanError = "Data formulir tidak valid atau ukuran file terlalu besar"
 		} else {
 			aksi := r.FormValue("aksi")
+
 			switch aksi {
+
 			case "ubah_profil":
 				namaBaru := strings.TrimSpace(r.FormValue("nama"))
 				usernameBaru := strings.ToLower(strings.TrimSpace(r.FormValue("username")))
 				hapusFoto := r.FormValue("hapus_foto") == "1"
 
 				fotoData, fotoMime, errFoto := bacaUploadFotoProfil(r)
+
 				if errFoto != nil {
 					pesanError = errFoto.Error()
+
 				} else if namaBaru == "" {
 					pesanError = "Nama lengkap wajib diisi"
+
 				} else if len([]rune(namaBaru)) > 80 {
 					pesanError = "Nama lengkap maksimal 80 karakter"
+
 				} else if !validasiUsernameAdmin(usernameBaru) {
 					pesanError = "Username harus 3–40 karakter (huruf kecil, angka, titik, garis bawah, atau strip tanpa spasi)"
+
 				} else {
 					var sudahAda int
+
 					errCek := db.QueryRow(r.Context(), `
-						SELECT 1 FROM public.admin_users
-						WHERE LOWER(username) = $1 AND LOWER(username) <> $2
-						LIMIT 1`, usernameBaru, strings.ToLower(username)).Scan(&sudahAda)
+						SELECT 1
+						FROM public.admin_users
+						WHERE LOWER(username) = $1
+						AND LOWER(username) <> $2
+						LIMIT 1
+					`, usernameBaru, strings.ToLower(username)).Scan(&sudahAda)
+
 					if errCek == nil {
 						pesanError = "Username tersebut sudah digunakan admin lain"
+
 					} else {
 						var errUpdate error
+
 						switch {
 						case len(fotoData) > 0:
 							_, errUpdate = db.Exec(r.Context(), `
 								UPDATE public.admin_users
-								SET nama = $1, username = $2, foto_data = $3, foto_content_type = $4, updated_at = now()
+								SET nama = $1,
+								    username = $2,
+								    foto_data = $3,
+								    foto_content_type = $4,
+								    updated_at = now()
 								WHERE LOWER(username) = $5
 							`, namaBaru, usernameBaru, fotoData, fotoMime, strings.ToLower(username))
+
 						case hapusFoto:
 							_, errUpdate = db.Exec(r.Context(), `
 								UPDATE public.admin_users
-								SET nama = $1, username = $2, foto_data = NULL, foto_content_type = '', updated_at = now()
+								SET nama = $1,
+								    username = $2,
+								    foto_data = NULL,
+								    foto_content_type = '',
+								    updated_at = now()
 								WHERE LOWER(username) = $3
 							`, namaBaru, usernameBaru, strings.ToLower(username))
+
 						default:
 							_, errUpdate = db.Exec(r.Context(), `
 								UPDATE public.admin_users
-								SET nama = $1, username = $2, updated_at = now()
+								SET nama = $1,
+								    username = $2,
+								    updated_at = now()
 								WHERE LOWER(username) = $3
 							`, namaBaru, usernameBaru, strings.ToLower(username))
 						}
 
 						if errUpdate != nil {
 							pesanError = "Gagal menyimpan perubahan profil"
+
 						} else {
 							if usernameBaru != strings.ToLower(username) {
 								sess.Values["username"] = usernameBaru
-								_ = simpanSesiCookie(w, r, sess)
+
+								if err := simpanSesiCookie(w, r, sess); err != nil {
+									log.Printf("Gagal memperbarui session profil: %v", err)
+								}
+
 								username = usernameBaru
 							}
+
 							pesanSukses = "Informasi profil berhasil diperbarui."
 						}
 					}
@@ -372,25 +513,36 @@ func profilPage(w http.ResponseWriter, r *http.Request) {
 
 				if lama == "" || baru == "" || konfirmasi == "" {
 					pesanError = "Semua kolom password wajib diisi"
+
 				} else if len(baru) < 6 {
 					pesanError = "Password baru minimal 6 karakter"
+
 				} else if baru != konfirmasi {
 					pesanError = "Konfirmasi password baru tidak cocok"
+
 				} else {
 					var hashLama string
+
 					err := db.QueryRow(r.Context(), `
-						SELECT password_hash FROM public.admin_users WHERE LOWER(username) = $1
+						SELECT password_hash
+						FROM public.admin_users
+						WHERE LOWER(username) = $1
 					`, strings.ToLower(username)).Scan(&hashLama)
+
 					if err != nil || bcrypt.CompareHashAndPassword([]byte(hashLama), []byte(lama)) != nil {
 						pesanError = "Password lama tidak sesuai"
+
 					} else if hashBaru, err := bcrypt.GenerateFromPassword([]byte(baru), bcrypt.DefaultCost); err != nil {
 						pesanError = "Gagal memproses password baru"
+
 					} else {
 						_, err := db.Exec(r.Context(), `
 							UPDATE public.admin_users
-							SET password_hash = $1, updated_at = now()
+							SET password_hash = $1,
+							    updated_at = now()
 							WHERE LOWER(username) = $2
 						`, string(hashBaru), strings.ToLower(username))
+
 						if err != nil {
 							pesanError = "Gagal menyimpan password baru"
 						} else {
@@ -425,6 +577,7 @@ func profilPage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+
 	if err := tmpl.Execute(w, data); err != nil {
 		log.Printf("ERROR execute profil: %v", err)
 		http.Error(w, "Gagal menampilkan halaman profil", http.StatusInternalServerError)

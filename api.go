@@ -7,6 +7,8 @@ import "net/http"
 func daftarkanAPI() {
 
 	http.HandleFunc("GET /api/health", apiHealth)
+	// Verifikasi Google reCAPTCHA
+    http.HandleFunc("POST /api/auth/verify-captcha", verifyCaptchaHandler)
 
 	http.HandleFunc("GET /api/me", wajibLoginAPI(apiMe))
 	http.HandleFunc("PUT /api/me", wajibLoginAPI(apiUpdateMe))
