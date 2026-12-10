@@ -2,6 +2,10 @@ package main
 
 import (
 	"bytes"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"encoding/base64"
 	"html/template"
 	"math"
 	"net/http"
@@ -9,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/golang-jwt/jwt/v5"
 )
 
 func TestKeKgEstimasi(t *testing.T) {
@@ -525,5 +531,60 @@ func TestKeamananHeaderCSRFHTTPSDanRateLimit(t *testing.T) {
 	}
 	if !strings.Contains(bufLogin.String(), `data-sitekey="site-key-test"`) || !strings.Contains(bufLogin.String(), "recaptcha/api.js") {
 		t.Fatalf("login.html tidak merender widget reCAPTCHA saat SiteKey tersedia")
+	}
+}
+
+func TestVerifikasiTokenSupabaseHS256DanES256(t *testing.T) {
+	t.Setenv("SUPABASE_JWT_SECRET", "rahasia-hs256-test")
+
+	// 1. Token HS256 harus valid lewat SUPABASE_JWT_SECRET
+	tokHS := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
+		"sub": "user-hs",
+		"exp": time.Now().Add(time.Hour).Unix(),
+	})
+	sHS, err := tokHS.SignedString([]byte("rahasia-hs256-test"))
+	if err != nil {
+		t.Fatalf("gagal sign HS256: %v", err)
+	}
+	klaimHS, err := verifikasiTokenSupabase(sHS)
+	if err != nil || klaimHS["sub"] != "user-hs" {
+		t.Fatalf("verifikasiTokenSupabase HS256 gagal: err=%v klaim=%v", err, klaimHS)
+	}
+
+	// 2. Token ES256 harus tetap valid lewat JWKS meskipun SUPABASE_JWT_SECRET terisi
+	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatalf("gagal buat key ECDSA: %v", err)
+	}
+	pubEC, err := ecDariJWK(
+		"P-256",
+		base64.RawURLEncoding.EncodeToString(priv.PublicKey.X.Bytes()),
+		base64.RawURLEncoding.EncodeToString(priv.PublicKey.Y.Bytes()),
+	)
+	if err != nil {
+		t.Fatalf("gagal parse JWK ECDSA: %v", err)
+	}
+
+	oldCache := cacheSupabase
+	sekaliInisialisasi.Do(func() {})
+	cacheSupabase = &cacheJWKS{
+		url:     "https://contoh.supabase.co/auth/v1/.well-known/jwks.json",
+		kunci:   map[string]any{"kid-es256": pubEC},
+		diambil: time.Now(),
+	}
+	defer func() { cacheSupabase = oldCache }()
+
+	tokES := jwt.NewWithClaims(jwt.SigningMethodES256, jwt.MapClaims{
+		"sub": "user-es",
+		"exp": time.Now().Add(time.Hour).Unix(),
+	})
+	tokES.Header["kid"] = "kid-es256"
+	sES, err := tokES.SignedString(priv)
+	if err != nil {
+		t.Fatalf("gagal sign ES256: %v", err)
+	}
+	klaimES, err := verifikasiTokenSupabase(sES)
+	if err != nil || klaimES["sub"] != "user-es" {
+		t.Fatalf("verifikasiTokenSupabase ES256 gagal saat SUPABASE_JWT_SECRET aktif: err=%v klaim=%v", err, klaimES)
 	}
 }
