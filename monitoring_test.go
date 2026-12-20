@@ -251,17 +251,38 @@ func TestUraiResepAIViewDanTemplateMenuDashboard(t *testing.T) {
 		Hitung      map[string]int
 		DaftarMenu  []MenuView
 		DaftarResep []ResepView
+		Sukses      string
 	}{
 		Hitung:      map[string]int{"Umum": 1, "Ibu Hamil": 1, "Ibu Menyusui": 1, "Balita": 1},
 		DaftarMenu:  []MenuView{mv},
 		DaftarResep: []ResepView{rv},
+		Sukses:      "Menu berhasil disimpan (oleh @ares · 20 Des 2026, 18:45 WIB)",
 	}); err != nil {
 		t.Fatalf("execute menu.html: %v", err)
 	}
-	for _, wajib := range []string{"/resep/ai-12", "1 Menu", "menu-card-grid", "resep-grid", "resep-card", "/menu/7", "/menu/7/gambar"} {
+	for _, wajib := range []string{"/resep/ai-12", "1 Menu", "menu-card-grid", "resep-grid", "resep-card", "/menu/7", "/menu/7/gambar", "flash-sukses", "@ares"} {
 		if !strings.Contains(bufMenu.String(), wajib) {
 			t.Fatalf("menu.html tidak memuat %q", wajib)
 		}
+	}
+
+	tmplBahan, err := template.New("bahan_pangan.html").Funcs(template.FuncMap{
+		"inc": func(i int) int { return i + 1 },
+	}).ParseFiles("templates/bahan_pangan.html")
+	if err != nil {
+		t.Fatalf("parse bahan_pangan.html: %v", err)
+	}
+	var bufBahan bytes.Buffer
+	if err := tmplBahan.ExecuteTemplate(&bufBahan, "bahan_pangan.html", struct {
+		DaftarBahan []Bahan
+		Sukses      string
+	}{
+		Sukses: "Bahan berhasil ditambahkan (oleh @ares · 20 Des 2026, 18:45 WIB)",
+	}); err != nil {
+		t.Fatalf("execute bahan_pangan.html: %v", err)
+	}
+	if !strings.Contains(bufBahan.String(), "flash-sukses") || !strings.Contains(bufBahan.String(), "@ares") {
+		t.Fatalf("bahan_pangan.html tidak merender flash-sukses")
 	}
 
 	tmplDetailMenu, err := template.New("detail_menu.html").Funcs(funcsResep).ParseFiles("templates/detail_menu.html")
@@ -586,5 +607,83 @@ func TestVerifikasiTokenSupabaseHS256DanES256(t *testing.T) {
 	klaimES, err := verifikasiTokenSupabase(sES)
 	if err != nil || klaimES["sub"] != "user-es" {
 		t.Fatalf("verifikasiTokenSupabase ES256 gagal saat SUPABASE_JWT_SECRET aktif: err=%v klaim=%v", err, klaimES)
+	}
+}
+
+func TestAuditAktivitasFlashDanRequireLogin(t *testing.T) {
+	// 1. Tampilan audit aktivitas dengan identitas pelaku (@username)
+	_, judulMenu, ketMenu := tampilanAktivitas("menu", "tambah", "Sup Ayam", "ares")
+	if judulMenu != "Menu ditambahkan" || !strings.Contains(ketMenu, `@ares`) || !strings.Contains(ketMenu, "Sup Ayam") {
+		t.Fatalf("tampilanAktivitas menu salah: judul=%q ket=%q", judulMenu, ketMenu)
+	}
+	_, judulPass, ketPass := tampilanAktivitas("profil", "password", "ares", "ares")
+	if judulPass != "Password akun diperbarui" || !strings.Contains(ketPass, "@ares") {
+		t.Fatalf("tampilanAktivitas profil password salah: judul=%q ket=%q", judulPass, ketPass)
+	}
+	_, _, ketLama := tampilanAktivitas("bahan", "hapus", "Bayam", "")
+	if !strings.Contains(ketLama, "Admin menghapus") {
+		t.Fatalf("fallback tampilanAktivitas tanpa pelaku salah: %q", ketLama)
+	}
+
+	// 2. Flash notifikasi sukses & pesan konfirmasi berkredensial
+	reqSave := httptest.NewRequest(http.MethodPost, "/bahan/tambah", nil)
+	recSave := httptest.NewRecorder()
+	sess, _ := store.Get(reqSave, "session")
+	sess.Values["username"] = "ares"
+	if err := simpanSesiCookie(recSave, reqSave, sess); err != nil {
+		t.Fatalf("gagal simpan sesi awal: %v", err)
+	}
+
+	// Teruskan cookie sesi ke request POST -> setFlashSukses -> redirect GET -> ambilFlashSukses
+	reqFlash := httptest.NewRequest(http.MethodPost, "/bahan/tambah", nil)
+	for _, c := range recSave.Result().Cookies() {
+		reqFlash.AddCookie(c)
+	}
+	recFlash := httptest.NewRecorder()
+	msg := pesanKonfirmasiAdmin(reqFlash, "Bahan \"Wortel\" berhasil ditambahkan")
+	if !strings.Contains(msg, "oleh @ares") || !strings.Contains(msg, "WIB") {
+		t.Fatalf("pesanKonfirmasiAdmin tidak memuat kredensial & WIB: %q", msg)
+	}
+	setFlashSukses(recFlash, reqFlash, msg)
+
+	reqGet := httptest.NewRequest(http.MethodGet, "/bahan", nil)
+	for _, c := range recFlash.Result().Cookies() {
+		reqGet.AddCookie(c)
+	}
+	recGet := httptest.NewRecorder()
+	got := ambilFlashSukses(recGet, reqGet)
+	if got != msg {
+		t.Fatalf("ambilFlashSukses salah: dapat %q, mau %q", got, msg)
+	}
+
+	// Ambil sekali lagi harus kosong (one-time flash)
+	reqGet2 := httptest.NewRequest(http.MethodGet, "/bahan", nil)
+	for _, c := range recGet.Result().Cookies() {
+		reqGet2.AddCookie(c)
+	}
+	if got2 := ambilFlashSukses(httptest.NewRecorder(), reqGet2); got2 != "" {
+		t.Fatalf("flash seharusnya terhapus setelah dibaca sekali, dapat %q", got2)
+	}
+
+	// 3. requireLogin menolak request tanpa sesi ke /login dan meneruskan konteks admin saat valid
+	terproteksi := requireLogin(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("ok:" + adminDariRequest(r)))
+	})
+
+	reqAnon := httptest.NewRequest(http.MethodGet, "/bahan", nil)
+	recAnon := httptest.NewRecorder()
+	terproteksi(recAnon, reqAnon)
+	if recAnon.Code != http.StatusSeeOther || recAnon.Header().Get("Location") != "/login" {
+		t.Fatalf("requireLogin seharusnya redirect /login untuk anonim: code=%d loc=%q", recAnon.Code, recAnon.Header().Get("Location"))
+	}
+
+	reqAuth := httptest.NewRequest(http.MethodGet, "/bahan", nil)
+	for _, c := range recSave.Result().Cookies() {
+		reqAuth.AddCookie(c)
+	}
+	recAuth := httptest.NewRecorder()
+	terproteksi(recAuth, reqAuth)
+	if recAuth.Code != http.StatusOK || recAuth.Body.String() != "ok:ares" {
+		t.Fatalf("requireLogin gagal meneruskan admin context: code=%d body=%q", recAuth.Code, recAuth.Body.String())
 	}
 }

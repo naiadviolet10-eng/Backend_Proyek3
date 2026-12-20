@@ -187,8 +187,10 @@ func bahanPanganPage(w http.ResponseWriter, r *http.Request) {
 
 	data := struct {
 		DaftarBahan []Bahan
+		Sukses      string
 	}{
 		DaftarBahan: daftar,
+		Sukses:      ambilFlashSukses(w, r),
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -225,7 +227,8 @@ func tambahBahanPage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		catatAktivitas(r.Context(), "bahan", "tambah", bahan.NamaBahan)
+		catatAktivitasAdmin(r, "bahan", "tambah", bahan.NamaBahan)
+		setFlashSukses(w, r, pesanKonfirmasiAdmin(r, fmt.Sprintf("Bahan \"%s\" berhasil ditambahkan", bahan.NamaBahan)))
 
 		http.Redirect(w, r, "/bahan", http.StatusSeeOther)
 		return
@@ -318,7 +321,8 @@ func editBahan(w http.ResponseWriter, r *http.Request, id int) {
 			hapusFileGambar(lama.Gambar)
 		}
 
-		catatAktivitas(r.Context(), "bahan", "ubah", baru.NamaBahan)
+		catatAktivitasAdmin(r, "bahan", "ubah", baru.NamaBahan)
+		setFlashSukses(w, r, pesanKonfirmasiAdmin(r, fmt.Sprintf("Perubahan bahan \"%s\" berhasil disimpan", baru.NamaBahan)))
 
 		http.Redirect(w, r, "/bahan", http.StatusSeeOther)
 		return
@@ -363,7 +367,8 @@ func hapusBahan(w http.ResponseWriter, r *http.Request, id int) {
 
 	hapusFileGambar(lama.Gambar) // hapus file foto setelah data berhasil dihapus
 
-	catatAktivitas(r.Context(), "bahan", "hapus", lama.NamaBahan)
+	catatAktivitasAdmin(r, "bahan", "hapus", lama.NamaBahan)
+	setFlashSukses(w, r, pesanKonfirmasiAdmin(r, fmt.Sprintf("Bahan \"%s\" berhasil dihapus", lama.NamaBahan)))
 
 	http.Redirect(w, r, "/bahan", http.StatusSeeOther)
 }

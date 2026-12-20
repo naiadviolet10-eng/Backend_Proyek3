@@ -28,6 +28,16 @@ func jalankanMigrasi(ctx context.Context) {
 		`ALTER TABLE public.admin_users ADD COLUMN IF NOT EXISTS foto_data bytea`,
 		`ALTER TABLE public.admin_users ADD COLUMN IF NOT EXISTS foto_content_type text NOT NULL DEFAULT ''`,
 
+		`CREATE TABLE IF NOT EXISTS aktivitas (
+			id             serial PRIMARY KEY,
+			jenis          text NOT NULL,
+			aksi           text NOT NULL,
+			nama           text NOT NULL,
+			admin_username text NOT NULL DEFAULT '',
+			created_at     timestamptz NOT NULL DEFAULT now()
+		)`,
+		`ALTER TABLE aktivitas ADD COLUMN IF NOT EXISTS admin_username text NOT NULL DEFAULT ''`,
+
 		`CREATE TABLE IF NOT EXISTS cooking_logs (
 			id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
 			user_id          uuid NOT NULL,

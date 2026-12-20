@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"html/template"
 	"log"
 	"net/http"
@@ -176,17 +177,100 @@ func logoutHandler(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/login", http.StatusSeeOther)
 }
 
-// Halaman yang dibungkus fungsi ini wajib login.
+type kunciKonteksAdmin string
+
+const konteksAdmin kunciKonteksAdmin = "admin_username"
+
+// adminDariRequest mengambil username admin yang sedang login dari context atau cookie sesi.
+func adminDariRequest(r *http.Request) string {
+	if r == nil {
+		return ""
+	}
+	if u, ok := r.Context().Value(konteksAdmin).(string); ok && strings.TrimSpace(u) != "" {
+		return strings.ToLower(strings.TrimSpace(u))
+	}
+	sess, err := store.Get(r, "session")
+	if err != nil {
+		return ""
+	}
+	if u, ok := sess.Values["username"].(string); ok {
+		return strings.ToLower(strings.TrimSpace(u))
+	}
+	return ""
+}
+
+// pesanKonfirmasiAdmin melampirkan kredensial pelaku (@username) dan waktu WIB
+// pada pesan notifikasi sukses di halaman admin.
+func pesanKonfirmasiAdmin(r *http.Request, pesan string) string {
+	pelaku := adminDariRequest(r)
+	waktu := formatWaktuWIB(time.Now())
+	if pelaku != "" {
+		return fmt.Sprintf("%s (oleh @%s · %s)", pesan, pelaku, waktu)
+	}
+	return fmt.Sprintf("%s (%s)", pesan, waktu)
+}
+
+// setFlashSukses menyimpan notifikasi sukses sekali-pakai di cookie sesi admin.
+func setFlashSukses(w http.ResponseWriter, r *http.Request, pesan string) {
+	if r == nil || strings.TrimSpace(pesan) == "" {
+		return
+	}
+	sess, _ := store.Get(r, "session")
+	sess.AddFlash(pesan, "sukses")
+	if err := simpanSesiCookie(w, r, sess); err != nil {
+		log.Printf("Gagal menyimpan notifikasi sesi: %v", err)
+	}
+}
+
+// ambilFlashSukses mengambil dan menghapus notifikasi sukses dari sesi admin.
+func ambilFlashSukses(w http.ResponseWriter, r *http.Request) string {
+	if r == nil {
+		return ""
+	}
+	sess, err := store.Get(r, "session")
+	if err != nil {
+		return ""
+	}
+	flashes := sess.Flashes("sukses")
+	if len(flashes) == 0 {
+		return ""
+	}
+	_ = simpanSesiCookie(w, r, sess)
+	if msg, ok := flashes[len(flashes)-1].(string); ok {
+		return msg
+	}
+	return ""
+}
+
+// Halaman yang dibungkus fungsi ini wajib login dan terverifikasi pada public.admin_users.
 func requireLogin(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		sess, _ := store.Get(r, "session")
-
-		if sess.Values["username"] == nil {
+		rawUser, _ := sess.Values["username"].(string)
+		username := strings.ToLower(strings.TrimSpace(rawUser))
+		if username == "" {
 			http.Redirect(w, r, "/login", http.StatusSeeOther)
 			return
 		}
 
-		next(w, r)
+		if db != nil {
+			var ada int
+			err := db.QueryRow(r.Context(), `
+				SELECT 1 FROM public.admin_users WHERE LOWER(username) = $1 LIMIT 1
+			`, username).Scan(&ada)
+			if err != nil {
+				opsi := *store.Options
+				opsi.MaxAge = -1
+				opsi.Secure = apakahHTTPS(r)
+				sess.Options = &opsi
+				_ = sess.Save(r, w)
+				http.Redirect(w, r, "/login", http.StatusSeeOther)
+				return
+			}
+		}
+
+		ctx := context.WithValue(r.Context(), konteksAdmin, username)
+		next(w, r.WithContext(ctx))
 	}
 }
 
@@ -483,7 +567,8 @@ func profilPage(w http.ResponseWriter, r *http.Request) {
 								username = usernameBaru
 							}
 
-							pesanSukses = "Informasi profil berhasil diperbarui."
+							catatAktivitasPelaku(r.Context(), username, "profil", "ubah", namaBaru)
+							pesanSukses = pesanKonfirmasiAdmin(r, "Informasi profil berhasil diperbarui")
 						}
 					}
 				}
@@ -528,7 +613,8 @@ func profilPage(w http.ResponseWriter, r *http.Request) {
 						if err != nil {
 							pesanError = "Gagal menyimpan password baru"
 						} else {
-							pesanSukses = "Password akun berhasil diperbarui."
+							catatAktivitasPelaku(r.Context(), username, "profil", "password", username)
+							pesanSukses = pesanKonfirmasiAdmin(r, "Password akun berhasil diperbarui")
 						}
 					}
 				}

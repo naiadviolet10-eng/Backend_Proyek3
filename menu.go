@@ -86,6 +86,7 @@ type MenuView struct {
 	Total    Gizi             `json:"total"`
 	PerPorsi Gizi             `json:"per_porsi"`
 	Resep    []ResepRingkas   `json:"resep"`
+	Sukses   string           `json:"-"`
 }
 
 type BarisBahanMenu struct {
@@ -442,7 +443,8 @@ func menuListPage(w http.ResponseWriter, r *http.Request) {
 		Hitung      map[string]int
 		DaftarMenu  []MenuView
 		DaftarResep []ResepView
-	}{kelompok, hitung, menus, reseps})
+		Sukses      string
+	}{kelompok, hitung, menus, reseps, ambilFlashSukses(w, r)})
 }
 
 func tambahMenuPage(w http.ResponseWriter, r *http.Request) {
@@ -458,7 +460,8 @@ func tambahMenuPage(w http.ResponseWriter, r *http.Request) {
 			galat(w, "Gagal menyimpan menu", err)
 			return
 		}
-		catatAktivitas(r.Context(), "menu", "tambah", m.Nama)
+		catatAktivitasAdmin(r, "menu", "tambah", m.Nama)
+		setFlashSukses(w, r, pesanKonfirmasiAdmin(r, fmt.Sprintf("Menu \"%s\" berhasil ditambahkan", m.Nama)))
 		http.Redirect(w, r, "/menu?kelompok="+m.Kelompok, http.StatusSeeOther)
 		return
 	}
@@ -559,7 +562,9 @@ func detailMenu(w http.ResponseWriter, r *http.Request, id int) {
 		return
 	}
 
-	renderResep(w, "detail_menu.html", hitungMenu(m, nil, perMenu[m.ID]))
+	mv := hitungMenu(m, nil, perMenu[m.ID])
+	mv.Sukses = ambilFlashSukses(w, r)
+	renderResep(w, "detail_menu.html", mv)
 }
 
 func editMenu(w http.ResponseWriter, r *http.Request, id int) {
@@ -589,7 +594,8 @@ func editMenu(w http.ResponseWriter, r *http.Request, id int) {
 		if baru.GambarURL != "" && lama.GambarURL != "" && lama.GambarURL != baru.GambarURL {
 			hapusFileGambar(lama.GambarURL)
 		}
-		catatAktivitas(r.Context(), "menu", "ubah", baru.Nama)
+		catatAktivitasAdmin(r, "menu", "ubah", baru.Nama)
+		setFlashSukses(w, r, pesanKonfirmasiAdmin(r, fmt.Sprintf("Perubahan menu \"%s\" berhasil disimpan", baru.Nama)))
 		http.Redirect(w, r, "/menu?kelompok="+baru.Kelompok, http.StatusSeeOther)
 		return
 	}
@@ -622,7 +628,8 @@ func hapusMenu(w http.ResponseWriter, r *http.Request, id int) {
 		return
 	}
 	hapusFileGambar(lama.GambarURL)
-	catatAktivitas(r.Context(), "menu", "hapus", lama.Nama)
+	catatAktivitasAdmin(r, "menu", "hapus", lama.Nama)
+	setFlashSukses(w, r, pesanKonfirmasiAdmin(r, fmt.Sprintf("Menu \"%s\" berhasil dihapus", lama.Nama)))
 	http.Redirect(w, r, "/menu", http.StatusSeeOther)
 }
 

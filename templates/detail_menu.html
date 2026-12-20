@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{.Nama}} - Detail Menu - Dapur Cerdas</title>
-    <link rel="stylesheet" href="/static/css/menu.css?v=19">
-    <link rel="stylesheet" href="/static/css/resep.css?v=19">
+    <link rel="stylesheet" href="/static/css/menu.css?v=20">
+    <link rel="stylesheet" href="/static/css/resep.css?v=20">
 </head>
 <body>
 
@@ -24,6 +24,13 @@
     </header>
 
     <main class="container narrow">
+
+        {{if .Sukses}}
+        <div class="flash-sukses" role="status">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+            <span>{{.Sukses}}</span>
+        </div>
+        {{end}}
 
         <section class="form-card">
             <div class="detail-hero">
