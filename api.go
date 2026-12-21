@@ -8,6 +8,10 @@ func daftarkanAPI() {
 
 	http.HandleFunc("GET /api/health", apiHealth)
 
+	http.HandleFunc("POST /api/auth/login", apiAuthLogin)
+	http.HandleFunc("POST /api/auth/register", apiAuthRegister)
+	http.HandleFunc("POST /api/auth/recover", apiAuthRecover)
+
 	http.HandleFunc("GET /api/me", wajibLoginAPI(apiMe))
 	http.HandleFunc("PUT /api/me", wajibLoginAPI(apiUpdateMe))
 	http.HandleFunc("POST /api/logout", wajibLoginAPI(apiLogout))
