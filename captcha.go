@@ -11,8 +11,6 @@ import (
 	"time"
 )
 
-const recaptchaVerifyURL = "https://www.google.com/recaptcha/api/siteverify"
-
 type captchaResponse struct {
 	Success     bool     `json:"success"`
 	ChallengeTS string   `json:"challenge_ts"`

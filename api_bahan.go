@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"io/fs"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -113,6 +115,13 @@ func apiGambarBahan(w http.ResponseWriter, r *http.Request) {
 	if file == "." || file == "" || file == string(filepath.Separator) {
 		http.NotFound(w, r)
 		return
+	}
+	for _, dir := range []string{"static/ingredients", "static/uploads/bahan"} {
+		embedPath := path.Join(dir, file)
+		if info, err := fs.Stat(embeddedAssets, embedPath); err == nil && !info.IsDir() {
+			http.ServeFileFS(w, r, embeddedAssets, embedPath)
+			return
+		}
 	}
 	for _, dir := range []string{filepath.Join("static", "ingredients"), folderGambar} {
 		lokasi := filepath.Join(dir, file)

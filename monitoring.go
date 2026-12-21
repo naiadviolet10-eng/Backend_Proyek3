@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"html/template"
 	"log"
 	"math"
 	"net/http"
@@ -615,7 +614,7 @@ func bangunDataMonitoring(ctx context.Context, adminUsername string) DataMonitor
 // =====================================================================
 
 func monitoringPage(w http.ResponseWriter, r *http.Request) {
-	tmpl, err := template.ParseFiles("templates/monitoring.html")
+	tmpl, err := parseTemplate("monitoring.html", nil)
 	if err != nil {
 		log.Printf("ERROR template monitoring: %v", err)
 		http.Error(w, "Halaman monitoring sedang tidak tersedia", http.StatusInternalServerError)

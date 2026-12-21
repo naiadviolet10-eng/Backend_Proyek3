@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	_ "time/tzdata"
 
 	"github.com/joho/godotenv"
 )
@@ -23,10 +24,13 @@ func main() {
 
 	daftarkanAPI()
 
-	// Jalankan cron job untuk hapus bahan kadaluarsa
-	go jalankanCronJob()
+	// Di lingkungan serverless (Vercel), ticker latar belakang tidak persisten;
+	// gunakan Vercel Cron Job ke GET /api/cron/hapus-kadaluarsa.
+	if os.Getenv("VERCEL") == "" {
+		go jalankanCronJob()
+	}
 
-	http.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("static"))))
+	http.Handle("/static/", http.StripPrefix("/static/", staticFileHandler()))
 
 	http.HandleFunc("/login", loginHandler)
 	http.HandleFunc("/logout", logoutHandler)

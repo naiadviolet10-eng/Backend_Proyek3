@@ -149,9 +149,7 @@ func tampilkanForm(w http.ResponseWriter, r *http.Request, data FormBahan) {
 		},
 	}
 
-	tmpl, err := template.New("tambah_bahan.html").
-		Funcs(funcs).
-		ParseFiles("templates/tambah_bahan.html")
+	tmpl, err := parseTemplate("tambah_bahan.html", funcs)
 	if err != nil {
 		http.Error(w, "Template form bahan error: "+err.Error(), http.StatusInternalServerError)
 		return
@@ -171,9 +169,7 @@ func bahanPanganPage(w http.ResponseWriter, r *http.Request) {
 		"inc": func(i int) int { return i + 1 },
 	}
 
-	tmpl, err := template.New("bahan_pangan.html").
-		Funcs(funcs).
-		ParseFiles("templates/bahan_pangan.html")
+	tmpl, err := parseTemplate("bahan_pangan.html", funcs)
 	if err != nil {
 		http.Error(w, "Template bahan pangan error: "+err.Error(), http.StatusInternalServerError)
 		return

@@ -65,7 +65,7 @@ func renderLogin(w http.ResponseWriter, tmpl *template.Template, status int, pes
 }
 
 func loginHandler(w http.ResponseWriter, r *http.Request) {
-	tmpl, err := template.ParseFiles("templates/login.html")
+	tmpl, err := parseTemplate("login.html", nil)
 	if err != nil {
 		log.Printf("ERROR template login: %v", err)
 		http.Error(w, "Halaman login sedang tidak tersedia", http.StatusInternalServerError)
@@ -624,7 +624,7 @@ func profilPage(w http.ResponseWriter, r *http.Request) {
 
 	info := ambilInfoAdmin(r.Context(), username)
 
-	tmpl, err := template.ParseFiles("templates/profil.html")
+	tmpl, err := parseTemplate("profil.html", nil)
 	if err != nil {
 		log.Printf("ERROR template profil: %v", err)
 		http.Error(w, "Halaman profil sedang tidak tersedia", http.StatusInternalServerError)

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "build": {
+    "env": {
+      "GO_BUILD_FLAGS": "-ldflags '-s -w'"
+    }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/hapus-kadaluarsa",
+      "schedule": "0 20 * * *"
+    }
+  ]
+}

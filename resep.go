@@ -95,9 +95,7 @@ var funcsResep = template.FuncMap{
 }
 
 func renderResep(w http.ResponseWriter, namaTemplate string, data any) {
-	t, err := template.New(namaTemplate).
-		Funcs(funcsResep).
-		ParseFiles("templates/" + namaTemplate)
+	t, err := parseTemplate(namaTemplate, funcsResep)
 	if err != nil {
 		galat(w, "Halaman resep sedang tidak tersedia", err)
 		return

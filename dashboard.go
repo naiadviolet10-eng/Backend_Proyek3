@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"html/template"
 	"log"
 	"net/http"
 	"time"
@@ -56,7 +55,7 @@ func dashboardPage(w http.ResponseWriter, r *http.Request) {
 		Ringkasan:    dbRingkasan(r.Context()),
 	}
 
-	tmpl, err := template.ParseFiles("templates/dashboard.html")
+	tmpl, err := parseTemplate("dashboard.html", nil)
 	if err != nil {
 		log.Printf("ERROR template dashboard: %v", err)
 		http.Error(w, "Halaman dashboard sedang tidak tersedia", http.StatusInternalServerError)
