@@ -201,6 +201,9 @@ func TestUraiResepAIViewDanTemplateMenuDashboard(t *testing.T) {
 			TotalPengguna:     12,
 			MenuTanpaGizi:     0,
 			MenuTanpaGambar:   1,
+			BahanTanpaGizi:    2,
+			BahanTanpaGambar:  3,
+			BahanTanpaHarga:   4,
 			MenuUmum:          1,
 			MenuIbuHamil:      1,
 			MenuIbuMenyusui:   1,
@@ -215,7 +218,18 @@ func TestUraiResepAIViewDanTemplateMenuDashboard(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("execute dashboard.html: %v", err)
 	}
-	for _, wajib := range []string{"Menu belum ada info gizi", "Dampak &amp; Penghematan Sistem", "Sebaran Menu per Sasaran", "1 Menu", "105.000"} {
+	for _, wajib := range []string{
+		"Menu belum ada info gizi",
+		"Bahan pangan belum ada info gizi",
+		"Bahan pangan belum punya gambar",
+		"Bahan pangan belum ada harga/kg",
+		"Kelola Bahan Pangan",
+		"Dampak &amp; Penghematan Sistem",
+		"Sebaran Menu per Sasaran",
+		"1 Menu",
+		"105.000",
+		"<strong>10</strong>",
+	} {
 		if !strings.Contains(bufDash.String(), wajib) {
 			t.Fatalf("dashboard.html belum memuat %q", wajib)
 		}

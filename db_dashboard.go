@@ -24,6 +24,9 @@ type Ringkasan struct {
 	TotalPengguna     int
 	MenuTanpaGizi     int // menu yang kandungan gizinya belum diisi admin
 	MenuTanpaGambar   int // menu yang belum memiliki foto
+	BahanTanpaGizi    int // bahan pangan yang kandungan gizinya belum diisi
+	BahanTanpaGambar  int // bahan pangan yang belum memiliki foto
+	BahanTanpaHarga   int // bahan pangan yang harga rata-rata per kg belum diisi
 	MenuUmum          int
 	MenuIbuHamil      int
 	MenuIbuMenyusui   int
@@ -39,7 +42,7 @@ type Ringkasan struct {
 
 // Dipanggil langsung dari template: {{.PerluPerhatian}}
 func (r Ringkasan) PerluPerhatian() int {
-	return r.MenuTanpaGizi + r.MenuTanpaGambar
+	return r.MenuTanpaGizi + r.MenuTanpaGambar + r.BahanTanpaGizi + r.BahanTanpaGambar + r.BahanTanpaHarga
 }
 
 // HELPER
@@ -148,6 +151,21 @@ func dbRingkasan(ctx context.Context) Ringkasan {
 		SELECT count(*) FROM menu
 		WHERE COALESCE(gambar_url, '') = ''
 		  AND (gambar IS NULL OR COALESCE(gambar_content_type, '') = '')`)
+
+	r.BahanTanpaGizi = hitung(ctx, `
+		SELECT count(*) FROM ingredients_master
+		WHERE COALESCE(calories_per_100g, 0) <= 0
+		  AND COALESCE(protein_g, 0) <= 0
+		  AND COALESCE(fat_g, 0) <= 0
+		  AND COALESCE(carbs_g, 0) <= 0`)
+
+	r.BahanTanpaGambar = hitung(ctx, `
+		SELECT count(*) FROM ingredients_master
+		WHERE COALESCE(BTRIM(image_path), '') = ''`)
+
+	r.BahanTanpaHarga = hitung(ctx, `
+		SELECT count(*) FROM ingredients_master
+		WHERE COALESCE(harga_per_kg, 0) <= 0`)
 
 	if perKelompok, err := dbHitungMenu(ctx); err == nil {
 		r.MenuUmum = perKelompok["Umum"]
