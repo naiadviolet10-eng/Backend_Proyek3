@@ -2,10 +2,12 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/json"
 	"html/template"
 	"math"
 	"net/http"
@@ -685,5 +687,202 @@ func TestAuditAktivitasFlashDanRequireLogin(t *testing.T) {
 	terproteksi(recAuth, reqAuth)
 	if recAuth.Code != http.StatusOK || recAuth.Body.String() != "ok:ares" {
 		t.Fatalf("requireLogin gagal meneruskan admin context: code=%d body=%q", recAuth.Code, recAuth.Body.String())
+	}
+}
+
+func TestAPIRegisterValidationDanSukses(t *testing.T) {
+	pembatasRegister.reset("198.51.100.10")
+
+	// 1. Validasi payload tidak lengkap / password tidak cocok -> 422
+	reqBad := httptest.NewRequest(http.MethodPost, "/api/register", strings.NewReader(`{
+		"name": "",
+		"email": "bukan-email",
+		"password": "123",
+		"password_confirmation": "456"
+	}`))
+	reqBad.Header.Set("Content-Type", "application/json")
+	reqBad.RemoteAddr = "198.51.100.10:12345"
+	recBad := httptest.NewRecorder()
+	apiRegister(recBad, reqBad)
+	if recBad.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("validasi gagal seharusnya 422, dapat %d: %s", recBad.Code, recBad.Body.String())
+	}
+	var respBad map[string]any
+	if err := json.Unmarshal(recBad.Body.Bytes(), &respBad); err != nil {
+		t.Fatalf("gagal decode respon validasi: %v", err)
+	}
+	errs, ok := respBad["errors"].(map[string]any)
+	if !ok || errs["name"] == nil || errs["email"] == nil || errs["password"] == nil || errs["password_confirmation"] == nil {
+		t.Fatalf("errors validasi kurang lengkap: %+v", respBad)
+	}
+
+	// 2. Mock daftarUserSupabase untuk kasus sukses dan email duplikat
+	asli := daftarUserSupabase
+	defer func() { daftarUserSupabase = asli }()
+
+	daftarUserSupabase = func(ctx context.Context, nama, email, password string) (hasilDaftarSupabase, error) {
+		if email == "ada@example.com" {
+			return hasilDaftarSupabase{}, errEmailSudahTerdaftar
+		}
+		return hasilDaftarSupabase{
+			ID:          "uuid-baru-1",
+			Email:       email,
+			Nama:        nama,
+			AccessToken: "jwt-baru-123",
+			TokenType:   "bearer",
+			ExpiresIn:   3600,
+		}, nil
+	}
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /api/register", apiRegister)
+	mux.HandleFunc("POST /api/auth/register", apiRegister)
+	chain := securityHeaders(enableCORS(mux))
+
+	// Sukses via /api/register dengan header Origin Flutter
+	reqOK := httptest.NewRequest(http.MethodPost, "/api/register", strings.NewReader(`{
+		"name": "Bunda Sari",
+		"email": "Sari@Example.com",
+		"password": "password123",
+		"password_confirmation": "password123"
+	}`))
+	reqOK.Header.Set("Content-Type", "application/json")
+	reqOK.Header.Set("Origin", "http://localhost:53644")
+	reqOK.RemoteAddr = "198.51.100.10:12345"
+	recOK := httptest.NewRecorder()
+	chain.ServeHTTP(recOK, reqOK)
+	if recOK.Code != http.StatusCreated || recOK.Header().Get("Access-Control-Allow-Origin") != "http://localhost:53644" {
+		t.Fatalf("/api/register seharusnya 201 + CORS, dapat %d: %s", recOK.Code, recOK.Body.String())
+	}
+	var parsedOK struct {
+		Success bool           `json:"success"`
+		Message string         `json:"message"`
+		Data    map[string]any `json:"data"`
+	}
+	if err := json.Unmarshal(recOK.Body.Bytes(), &parsedOK); err != nil {
+		t.Fatalf("gagal decode respon sukses: %v", err)
+	}
+	if !parsedOK.Success || parsedOK.Data["id"] != "uuid-baru-1" || parsedOK.Data["access_token"] != "jwt-baru-123" {
+		t.Fatalf("data sukses registrasi tidak sesuai: %+v", parsedOK)
+	}
+
+	// Sukses juga via alias /api/auth/register
+	reqAlias := httptest.NewRequest(http.MethodPost, "/api/auth/register", strings.NewReader(`{
+		"nama": "Bunda Rina",
+		"email": "rina@example.com",
+		"password": "password123"
+	}`))
+	reqAlias.Header.Set("Content-Type", "application/json")
+	reqAlias.RemoteAddr = "198.51.100.10:12345"
+	recAlias := httptest.NewRecorder()
+	chain.ServeHTTP(recAlias, reqAlias)
+	if recAlias.Code != http.StatusCreated {
+		t.Fatalf("/api/auth/register seharusnya 201, dapat %d: %s", recAlias.Code, recAlias.Body.String())
+	}
+
+	// Email sudah terdaftar -> 422
+	reqDup := httptest.NewRequest(http.MethodPost, "/api/register", strings.NewReader(`{
+		"name": "Bunda Ada",
+		"email": "ada@example.com",
+		"password": "password123"
+	}`))
+	reqDup.Header.Set("Content-Type", "application/json")
+	reqDup.RemoteAddr = "198.51.100.10:12345"
+	recDup := httptest.NewRecorder()
+	chain.ServeHTTP(recDup, reqDup)
+	if recDup.Code != http.StatusUnprocessableEntity || !strings.Contains(recDup.Body.String(), "Email sudah terdaftar") {
+		t.Fatalf("email duplikat seharusnya 422, dapat %d: %s", recDup.Code, recDup.Body.String())
+	}
+}
+
+func TestAPILoginValidationDanSukses(t *testing.T) {
+	pembatasLogin.reset("198.51.100.11")
+
+	// 1. Validasi payload login tidak valid -> 422
+	reqBad := httptest.NewRequest(http.MethodPost, "/api/login", strings.NewReader(`{
+		"email": "bukan-email",
+		"password": ""
+	}`))
+	reqBad.Header.Set("Content-Type", "application/json")
+	reqBad.RemoteAddr = "198.51.100.11:12345"
+	recBad := httptest.NewRecorder()
+	apiLogin(recBad, reqBad)
+	if recBad.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("validasi login gagal seharusnya 422, dapat %d: %s", recBad.Code, recBad.Body.String())
+	}
+
+	// 2. Mock loginUserSupabase
+	asli := loginUserSupabase
+	defer func() { loginUserSupabase = asli }()
+
+	loginUserSupabase = func(ctx context.Context, email, password string) (hasilDaftarSupabase, error) {
+		if password != "rahasia123" {
+			return hasilDaftarSupabase{}, errKredensialUserSalah
+		}
+		return hasilDaftarSupabase{
+			ID:           "uuid-user-1",
+			Email:        email,
+			Nama:         "Bunda Sari",
+			AccessToken:  "jwt-login-123",
+			RefreshToken: "ref-login-123",
+			TokenType:    "bearer",
+			ExpiresIn:    3600,
+		}, nil
+	}
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /api/login", apiLogin)
+	mux.HandleFunc("POST /api/auth/login", apiLogin)
+	chain := securityHeaders(enableCORS(mux))
+
+	// Password salah -> 401
+	reqSalah := httptest.NewRequest(http.MethodPost, "/api/login", strings.NewReader(`{
+		"email": "sari@example.com",
+		"password": "salah"
+	}`))
+	reqSalah.Header.Set("Content-Type", "application/json")
+	reqSalah.RemoteAddr = "198.51.100.11:12345"
+	recSalah := httptest.NewRecorder()
+	chain.ServeHTTP(recSalah, reqSalah)
+	if recSalah.Code != http.StatusUnauthorized {
+		t.Fatalf("password salah seharusnya 401, dapat %d: %s", recSalah.Code, recSalah.Body.String())
+	}
+
+	// Login sukses via /api/login dengan Origin Flutter -> 200 + CORS + access_token
+	reqOK := httptest.NewRequest(http.MethodPost, "/api/login", strings.NewReader(`{
+		"email": "Sari@Example.com",
+		"password": "rahasia123"
+	}`))
+	reqOK.Header.Set("Content-Type", "application/json")
+	reqOK.Header.Set("Origin", "http://localhost:53644")
+	reqOK.RemoteAddr = "198.51.100.11:12345"
+	recOK := httptest.NewRecorder()
+	chain.ServeHTTP(recOK, reqOK)
+	if recOK.Code != http.StatusOK || recOK.Header().Get("Access-Control-Allow-Origin") != "http://localhost:53644" {
+		t.Fatalf("/api/login seharusnya 200 + CORS, dapat %d: %s", recOK.Code, recOK.Body.String())
+	}
+	var parsedOK struct {
+		Success bool           `json:"success"`
+		Message string         `json:"message"`
+		Data    map[string]any `json:"data"`
+	}
+	if err := json.Unmarshal(recOK.Body.Bytes(), &parsedOK); err != nil {
+		t.Fatalf("gagal decode respon login: %v", err)
+	}
+	if !parsedOK.Success || parsedOK.Data["access_token"] != "jwt-login-123" || parsedOK.Data["id"] != "uuid-user-1" {
+		t.Fatalf("data login tidak sesuai: %+v", parsedOK)
+	}
+
+	// Alias /api/auth/login -> 200
+	reqAlias := httptest.NewRequest(http.MethodPost, "/api/auth/login", strings.NewReader(`{
+		"email": "sari@example.com",
+		"password": "rahasia123"
+	}`))
+	reqAlias.Header.Set("Content-Type", "application/json")
+	reqAlias.RemoteAddr = "198.51.100.11:12345"
+	recAlias := httptest.NewRecorder()
+	chain.ServeHTTP(recAlias, reqAlias)
+	if recAlias.Code != http.StatusOK {
+		t.Fatalf("/api/auth/login seharusnya 200, dapat %d: %s", recAlias.Code, recAlias.Body.String())
 	}
 }

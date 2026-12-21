@@ -198,6 +198,8 @@ func (p *pembatasLaju) izinkan(kunci string) bool {
 var (
 	// Maksimal 10 percobaan login gagal per IP dalam 5 menit.
 	pembatasLogin = baruPembatasLaju(10, 5*time.Minute)
+	// Maksimal 20 percobaan registrasi per IP dalam 5 menit.
+	pembatasRegister = baruPembatasLaju(20, 5*time.Minute)
 	// Maksimal 30 generasi resep AI per user/IP dalam 1 menit agar tidak mengganggu demo/pemakaian normal.
 	pembatasAI = baruPembatasLaju(30, time.Minute)
 )
