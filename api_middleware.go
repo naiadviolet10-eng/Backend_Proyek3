@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"os"
 	"strings"
@@ -52,8 +53,29 @@ func namaDariKlaim(klaim jwt.MapClaims) string {
 	return "Pengguna"
 }
 
-// wajibLoginAPI memverifikasi Bearer token Supabase (HS256) lalu menyiapkan
-// baris pengguna di tabel public.users bila belum ada.
+// verifikasiTokenSupabase memverifikasi JWT Supabase baik yang bertanda tangan
+// simetris (HS256 via SUPABASE_JWT_SECRET) maupun asimetris (ES256/RS256 via JWKS).
+func verifikasiTokenSupabase(token string) (jwt.MapClaims, error) {
+	klaim := jwt.MapClaims{}
+	_, err := jwt.ParseWithClaims(token, klaim, func(t *jwt.Token) (any, error) {
+		switch t.Method.(type) {
+		case *jwt.SigningMethodHMAC:
+			return rahasiaJWT()
+		case *jwt.SigningMethodECDSA, *jwt.SigningMethodRSA:
+			jwks, err := kunciSupabase()
+			if err != nil {
+				return nil, err
+			}
+			return jwks.Keyfunc(t)
+		default:
+			return nil, fmt.Errorf("metode tanda tangan token %v tidak didukung", t.Header["alg"])
+		}
+	})
+	return klaim, err
+}
+
+// wajibLoginAPI memverifikasi Bearer token Supabase (HS256 maupun ES256/RS256 JWKS)
+// lalu menyiapkan baris pengguna di tabel public.users bila belum ada.
 func wajibLoginAPI(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		header := r.Header.Get("Authorization")
@@ -63,29 +85,9 @@ func wajibLoginAPI(next http.HandlerFunc) http.HandlerFunc {
 		}
 		token := strings.TrimSpace(strings.TrimPrefix(header, "Bearer "))
 
-		klaim := jwt.MapClaims{}
-		var err error
-		if strings.TrimSpace(os.Getenv("SUPABASE_JWT_SECRET")) != "" {
-			// Proyek dengan JWT Secret bersama: verifikasi HS256.
-			var kunci []byte
-			kunci, err = rahasiaJWT()
-			if err == nil {
-				_, err = jwt.ParseWithClaims(token, klaim, func(t *jwt.Token) (any, error) {
-					if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
-						return nil, fmt.Errorf("metode tanda tangan token tidak didukung")
-					}
-					return kunci, nil
-				})
-			}
-		} else {
-			// Proyek dengan kunci asimetris: verifikasi lewat JWKS Supabase.
-			var jwks *cacheJWKS
-			jwks, err = kunciSupabase()
-			if err == nil {
-				_, err = jwt.ParseWithClaims(token, klaim, jwks.Keyfunc)
-			}
-		}
+		klaim, err := verifikasiTokenSupabase(token)
 		if err != nil {
+			log.Printf("KEAMANAN: verifikasi JWT API gagal (%s %s): %v", r.Method, r.URL.Path, err)
 			kirimPesan(w, http.StatusUnauthorized, "Token tidak valid atau kedaluwarsa")
 			return
 		}

@@ -7,6 +7,12 @@ import "net/http"
 func daftarkanAPI() {
 
 	http.HandleFunc("GET /api/health", apiHealth)
+	// Verifikasi Google reCAPTCHA, Registrasi, & Login User
+	http.HandleFunc("POST /api/auth/verify-captcha", verifyCaptchaHandler)
+	http.HandleFunc("POST /api/register", apiRegister)
+	http.HandleFunc("POST /api/auth/register", apiRegister)
+	http.HandleFunc("POST /api/login", apiLogin)
+	http.HandleFunc("POST /api/auth/login", apiLogin)
 
 	http.HandleFunc("POST /api/auth/login", apiAuthLogin)
 	http.HandleFunc("POST /api/auth/register", apiAuthRegister)
@@ -23,8 +29,10 @@ func daftarkanAPI() {
 
 	// Fitur Menu (Daftar Menu & Gizi untuk Frontend)
 	http.HandleFunc("GET /api/menus", wajibLoginAPI(apiDaftarMenu))
+	http.HandleFunc("GET /api/menus/{id}/gambar", apiGambarMenu)
 	http.HandleFunc("GET /api/menus/{id}", wajibLoginAPI(apiDetailMenu))
 	http.HandleFunc("GET /api/menu", wajibLoginAPI(apiDaftarMenu))
+	http.HandleFunc("GET /api/menu/{id}/gambar", apiGambarMenu)
 	http.HandleFunc("GET /api/menu/{id}", wajibLoginAPI(apiDetailMenu))
 
 	http.HandleFunc("GET /api/stocks", wajibLoginAPI(apiDaftarStok))

@@ -745,6 +745,12 @@ button:focus-visible {
     color: var(--gold-dark);
 }
 
+.moderation-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
 .view-button {
     display: block;
     width: 100%;
@@ -754,7 +760,7 @@ button:focus-visible {
     background: var(--g-700);
     color: white;
     font-family: inherit;
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 700;
     text-align: center;
     text-decoration: none;
@@ -766,6 +772,18 @@ button:focus-visible {
 .view-button:hover {
     background: var(--g-800);
     box-shadow: 0 6px 16px rgba(22, 101, 52, 0.3);
+}
+
+.view-button.secondary {
+    background: var(--g-50);
+    color: var(--g-700);
+    border: 1px solid var(--g-200);
+    box-shadow: none;
+}
+
+.view-button.secondary:hover {
+    background: var(--g-100);
+    box-shadow: 0 4px 12px rgba(21, 128, 61, 0.12);
 }
 
 /* =========================
@@ -907,7 +925,8 @@ footer {
     .insight-grid,
     .target-grid,
     .summary-grid,
-    .bottom-grid {
+    .bottom-grid,
+    .moderation-actions {
         grid-template-columns: 1fr;
     }
 }

@@ -62,6 +62,7 @@ type ResepView struct {
 	DetailURL string
 	Tag       string
 	ReadOnly  bool
+	Sukses    string
 }
 
 // Pilihan bahan di dropdown form
@@ -98,13 +99,13 @@ func renderResep(w http.ResponseWriter, namaTemplate string, data any) {
 		Funcs(funcsResep).
 		ParseFiles("templates/" + namaTemplate)
 	if err != nil {
-		http.Error(w, "Gagal membaca template: "+err.Error(), http.StatusInternalServerError)
+		galat(w, "Halaman resep sedang tidak tersedia", err)
 		return
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := t.ExecuteTemplate(w, namaTemplate, data); err != nil {
-		http.Error(w, "Gagal menampilkan halaman: "+err.Error(), http.StatusInternalServerError)
+		galat(w, "Gagal menampilkan halaman resep", err)
 	}
 }
 
@@ -374,7 +375,7 @@ func tampilkanFormResep(
 ) {
 	daftarBahan, err := dbSemuaBahan(context.Background())
 	if err != nil {
-		http.Error(w, "Gagal mengambil data bahan: "+err.Error(), http.StatusInternalServerError)
+		galat(w, "Gagal mengambil data bahan", err)
 		return
 	}
 
@@ -401,7 +402,7 @@ func tampilkanFormResep(
 func resepListPage(w http.ResponseWriter, r *http.Request) {
 	daftar, err := dbSemuaResep(context.Background())
 	if err != nil {
-		http.Error(w, "Gagal mengambil data resep: "+err.Error(), http.StatusInternalServerError)
+		galat(w, "Gagal mengambil data resep", err)
 		return
 	}
 	perResep, _, err := muatTautan(r)
@@ -412,7 +413,7 @@ func resepListPage(w http.ResponseWriter, r *http.Request) {
 
 	daftarBahan, err := dbSemuaBahan(context.Background())
 	if err != nil {
-		http.Error(w, "Gagal mengambil data bahan: "+err.Error(), http.StatusInternalServerError)
+		galat(w, "Gagal mengambil data bahan", err)
 		return
 	}
 
@@ -444,10 +445,12 @@ func tambahResepPage(w http.ResponseWriter, r *http.Request) {
 		}
 
 		if err := dbTambahResep(context.Background(), resep); err != nil {
-			http.Error(w, "Gagal menyimpan resep: "+err.Error(), http.StatusInternalServerError)
+			galat(w, "Gagal menyimpan resep", err)
 			return
 		}
 
+		catatAktivitasAdmin(r, "resep", "tambah", resep.Nama)
+		setFlashSukses(w, r, pesanKonfirmasiAdmin(r, fmt.Sprintf("Resep \"%s\" berhasil ditambahkan", resep.Nama)))
 		http.Redirect(w, r, "/resep", http.StatusSeeOther)
 		return
 	}
@@ -513,7 +516,7 @@ func detailResep(w http.ResponseWriter, r *http.Request, id int) {
 
 	daftarBahan, err := dbSemuaBahan(context.Background())
 	if err != nil {
-		http.Error(w, "Gagal mengambil data bahan: "+err.Error(), http.StatusInternalServerError)
+		galat(w, "Gagal mengambil data bahan", err)
 		return
 	}
 	perResep, _, err := muatTautan(r)
@@ -527,6 +530,7 @@ func detailResep(w http.ResponseWriter, r *http.Request, id int) {
 		v.MenuID = t.MenuID
 		v.MenuNama = t.MenuNama
 	}
+	v.Sukses = ambilFlashSukses(w, r)
 	renderResep(w, "detail_resep.html", v)
 }
 
@@ -579,10 +583,12 @@ func editResep(w http.ResponseWriter, r *http.Request, id int) {
 	resepBaru.ID = id
 
 	if err := dbUbahResep(context.Background(), resepBaru); err != nil {
-		http.Error(w, "Gagal mengubah resep: "+err.Error(), http.StatusInternalServerError)
+		galat(w, "Gagal mengubah resep", err)
 		return
 	}
 
+	catatAktivitasAdmin(r, "resep", "ubah", resepBaru.Nama)
+	setFlashSukses(w, r, pesanKonfirmasiAdmin(r, fmt.Sprintf("Perubahan resep \"%s\" berhasil disimpan", resepBaru.Nama)))
 	http.Redirect(w, r, fmt.Sprintf("/resep/%d", id), http.StatusSeeOther)
 }
 
@@ -592,10 +598,13 @@ func hapusResep(w http.ResponseWriter, r *http.Request, id int) {
 		return
 	}
 
+	lama, _ := dbResepByID(context.Background(), id)
 	if err := dbHapusResep(context.Background(), id); err != nil {
-		http.Error(w, "Gagal menghapus resep: "+err.Error(), http.StatusInternalServerError)
+		galat(w, "Gagal menghapus resep", err)
 		return
 	}
 
+	catatAktivitasAdmin(r, "resep", "hapus", lama.Nama)
+	setFlashSukses(w, r, pesanKonfirmasiAdmin(r, fmt.Sprintf("Resep \"%s\" berhasil dihapus", lama.Nama)))
 	http.Redirect(w, r, "/resep", http.StatusSeeOther)
 }

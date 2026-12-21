@@ -28,6 +28,16 @@ func jalankanMigrasi(ctx context.Context) {
 		`ALTER TABLE public.admin_users ADD COLUMN IF NOT EXISTS foto_data bytea`,
 		`ALTER TABLE public.admin_users ADD COLUMN IF NOT EXISTS foto_content_type text NOT NULL DEFAULT ''`,
 
+		`CREATE TABLE IF NOT EXISTS aktivitas (
+			id             serial PRIMARY KEY,
+			jenis          text NOT NULL,
+			aksi           text NOT NULL,
+			nama           text NOT NULL,
+			admin_username text NOT NULL DEFAULT '',
+			created_at     timestamptz NOT NULL DEFAULT now()
+		)`,
+		`ALTER TABLE aktivitas ADD COLUMN IF NOT EXISTS admin_username text NOT NULL DEFAULT ''`,
+
 		`CREATE TABLE IF NOT EXISTS cooking_logs (
 			id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
 			user_id          uuid NOT NULL,
@@ -191,6 +201,8 @@ func jalankanMigrasi(ctx context.Context) {
 
 		// Harga rata-rata per kg (opsional) untuk estimasi penghematan di Monitoring
 		`ALTER TABLE ingredients_master ADD COLUMN IF NOT EXISTS harga_per_kg numeric(12,2) NOT NULL DEFAULT 0`,
+		// URL publik gambar menu (Supabase Storage bucket "Menu"), melengkapi kolom BYTEA yang sudah ada
+		`ALTER TABLE menu ADD COLUMN IF NOT EXISTS gambar_url text NOT NULL DEFAULT ''`,
 
 		// Catatan bahan pangan yang terbuang / kadaluarsa sebelum dihapus dari stok
 		`CREATE TABLE IF NOT EXISTS waste_log (

@@ -172,6 +172,7 @@ func apiRacikBahan(w http.ResponseWriter, r *http.Request) {
 		kirimPesan(w, http.StatusInternalServerError, "Gagal mengambil daftar stok bahan pangan")
 		return
 	}
+	normGambarStokResep(r, items)
 
 	kirimDataPesan(w, http.StatusOK, "Daftar bahan stok berhasil dimuat", map[string]any{
 		"items": items,
@@ -190,6 +191,11 @@ func apiRacikAI(w http.ResponseWriter, r *http.Request) {
 			kirimPesan(w, http.StatusUnauthorized, "Sesi login tidak valid atau token belum disertakan")
 			return
 		}
+	}
+
+	if !pembatasAI.izinkan(kunciRateLimitAI(r, u.ID)) {
+		kirimPesan(w, http.StatusTooManyRequests, "Terlalu banyak permintaan racik resep. Coba lagi sebentar.")
+		return
 	}
 
 	r.Body = http.MaxBytesReader(w, r.Body, maksBacaBody)

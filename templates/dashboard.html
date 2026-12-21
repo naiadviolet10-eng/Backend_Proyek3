@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard - Dapur Cerdas</title>
-    <link rel="stylesheet" href="/static/css/dashboard.css?v=17">
+    <link rel="stylesheet" href="/static/css/dashboard.css?v=18">
 </head>
 <body>
 
@@ -306,7 +306,34 @@
                     <b>{{.MenuTanpaGambar}}</b>
                 </div>
 
-                <a href="/menu" class="view-button">Kelola Menu &amp; Resep</a>
+                <div class="moderation-item">
+                    <div>
+                        <strong>Bahan pangan belum ada info gizi</strong>
+                        <span>Lengkapi nilai gizi per 100 g lewat menu Bahan Pangan</span>
+                    </div>
+                    <b>{{.BahanTanpaGizi}}</b>
+                </div>
+
+                <div class="moderation-item">
+                    <div>
+                        <strong>Bahan pangan belum punya gambar</strong>
+                        <span>Unggah foto bahan agar muncul di aplikasi</span>
+                    </div>
+                    <b>{{.BahanTanpaGambar}}</b>
+                </div>
+
+                <div class="moderation-item">
+                    <div>
+                        <strong>Bahan pangan belum ada harga/kg</strong>
+                        <span>Isi harga rata-rata untuk akurasi estimasi penghematan</span>
+                    </div>
+                    <b>{{.BahanTanpaHarga}}</b>
+                </div>
+
+                <div class="moderation-actions">
+                    <a href="/menu" class="view-button">Kelola Menu &amp; Resep</a>
+                    <a href="/bahan" class="view-button secondary">Kelola Bahan Pangan</a>
+                </div>
 
             </div>
 

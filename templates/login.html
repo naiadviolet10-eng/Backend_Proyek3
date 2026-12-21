@@ -8,6 +8,9 @@
     <title>Login - Dapur Cerdas</title>
 
     <link rel="stylesheet" href="/static/css/login.css?v=14">
+    {{if .SiteKey}}
+    <script src="https://www.google.com/recaptcha/api.js" async defer></script>
+    {{end}}
 </head>
 
 <body>
@@ -99,6 +102,12 @@
                             </button>
                         </div>
                     </div>
+
+                    {{if .SiteKey}}
+                    <div class="form-group" style="display:flex;justify-content:center;">
+                        <div class="g-recaptcha" data-sitekey="{{.SiteKey}}"></div>
+                    </div>
+                    {{end}}
 
                     <!-- Tombol Login -->
                     <button type="submit" class="btn-login">Login</button>
